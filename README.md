@@ -21,31 +21,43 @@
 ## What it does
 
 - **Follows the journals you pick.** Search for a journal by name and subscribe. New articles arrive from [Crossref](https://www.crossref.org), the open registry of scholarly articles.
-- **Keeps a reading list.** Mark each article as To Read, In Progress, Done, or Dismiss it.
+- **Keeps a reading list.** Mark each article as To Read, In Progress, Done, or Dismiss it. Undo a move if you change your mind.
 - **Stays private.** Your reading list is saved in a file on your computer. There is no account, no sign-up, and no cloud service.
 - **Helps you find things.** Search your lists by keyword, group articles by journal, and file many articles at once.
+- **Copies citations and DOIs.** Copy an article's citation in APA or Chicago style, or copy a batch of DOIs to paste into Zotero.
+- **Shows your reading habits.** Insights charts the papers you sorted, started, and finished each day, and counts your streaks.
 - **Exports abstracts.** Download the titles, authors, DOIs, and abstracts from recent issues as one Markdown file.
 - **Looks the way you like.** Light, dark, or match your Mac, with eight color themes and IBM Plex Serif by default or IBM Plex Sans.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/screenshot-journals.png" alt="Searching for and following journals">
+      <img src="docs/images/screenshot-journals.png" alt="Searching for journals and adding them to the cart">
       <p align="center"><sub>Follow journals</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/screenshot-theme.png" alt="Theme menu with light and dark themes">
-      <p align="center"><sub>Pick a theme and font</sub></p>
+      <img src="docs/images/screenshot-grouped.png" alt="Articles grouped by journal, with some journals folded">
+      <p align="center"><sub>Group by journal and fold the ones you've seen</sub></p>
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <img src="docs/images/screenshot-dark.png" alt="Paper Cart in dark mode">
-      <p align="center"><sub>Dark mode</sub></p>
+      <img src="docs/images/screenshot-insights.png" alt="Reading insights with a daily graph and streaks">
+      <p align="center"><sub>Reading insights</sub></p>
     </td>
     <td valign="top">
-      <img src="docs/images/screenshot-settings.png" alt="Settings for library files, export, and import">
-      <p align="center"><sub>Manage library files</sub></p>
+      <img src="docs/images/screenshot-dark.png" alt="A keyword search of the All list in dark mode, with a status label on each article">
+      <p align="center"><sub>Search every list at once, here in dark mode</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/images/screenshot-theme.png" alt="Theme menu with light and dark themes">
+      <p align="center"><sub>Pick a theme and font</sub></p>
+    </td>
+    <td valign="top">
+      <img src="docs/images/screenshot-settings.png" alt="Settings for the library folder, citation style, and library files">
+      <p align="center"><sub>Settings</sub></p>
     </td>
   </tr>
 </table>
@@ -112,6 +124,8 @@ A few things worth knowing:
 
 Click **Quit** at the top of the Paper Cart page. You can also click the Terminal window and press **Control + C**. Your library is saved either way.
 
+Paper Cart tabs you left open say that it has stopped, so you know you can close them.
+
 ## Using Paper Cart
 
 ### Follow your first journals
@@ -144,15 +158,15 @@ Changed your mind? Click **Undo** at the top of the page, or press ⌘Z, to put 
 
 ### Reading insights
 
-Open **Insights** and choose **Sorted**, **Started**, or **Finished**. The daily contribution graph opens on the last 365 days, with one square per day and one column per week. Choose a year or **All time** to change the date range. The graph always shows individual days. Hover or focus a square for the exact count, or select it to see the papers and journals. With the graph focused, use the arrow keys to move and Enter to select. Dates follow your computer’s local calendar.
+**Insights** shows how much you have been reading. Choose **Sorted**, **Started**, or **Finished** to count the papers you put in To Read, moved to In Progress, or marked Done.
 
-A paper counts as sorted the first time it is put in **To Read**. It earns one start on its first recorded move to **In Progress** and one finish on its first recorded move to **Done**. Reopening or resuming a paper keeps those dates. Moving directly to Done records only a finish. Undo removes the credit for an undone first move. Redo restores its original timestamp.
+- The graph has one square for each day. A darker square means more papers. It opens on the last 365 days. Type a year and click **Show**, or click **All time**, to see another period.
+- Hover over a square to see its count. Click it to list that day's papers. With the keyboard, move between squares with the arrow keys and press Return.
+- A streak is a run of days in a row with at least one paper. A streak that ran through yesterday still counts as current today.
+- Each paper counts once, on the day it first reached that list. A paper moved straight to Done counts as finished but not as started. Undo takes the count back.
+- The download links save the listed papers, or the daily or monthly totals, as CSV files that open in Excel, R, and Python.
 
-The current and longest streaks use all recorded days for the selected activity, even when viewing an earlier month. A day with one or more starts counts as one day in the start streak. Sorts and finishes work the same way. A run ending yesterday stays current until the end of today.
-
-Older libraries recorded the latest status change. For papers still in To Read, In Progress, or Done at upgrade, Paper Cart can recover the date they most recently entered that status. Earlier activity can be missing from the heatmap and streaks.
-
-The papers CSV contains the visible papers with metadata, the UTC activity timestamp, and the local date. The totals CSV groups the displayed date range by day or month, including zeros, in a `papers_sorted`, `papers_started`, or `papers_finished` column. Both files open in Excel, R, and Python. Text that could be interpreted as a spreadsheet formula receives a leading apostrophe.
+Days follow your computer's calendar. If you used Paper Cart before version 0.1.8, some of your earlier activity may be missing, because older versions saved only each paper's latest move.
 
 ### Find articles
 
@@ -160,8 +174,12 @@ The papers CSV contains the visible papers with metadata, the UTC activity times
 - Tick the box beside articles, or **Select all shown**, to move many at once. Combined with a keyword search, this files or dismisses a whole batch in one step.
 - **Copy DOIs** puts those selected articles on the clipboard, one DOI per line, ready to paste into Zotero's Add by identifier.
 - **Copy citation** beside an article's DOI copies its reference in APA 7th or Chicago author-date 17th. Choose the style under **Citation style** in Settings. Pasted into Word or Google Docs, the journal name keeps its italics. Titles are copied as the journal printed them, so check the capitalization your style asks for.
+
+  <img src="docs/images/screenshot-citation.png" width="680" alt="Two selected articles, with Copy DOIs above the list and Copy citation beside each DOI">
+
 - Click **Abstract** under an article to open its abstract, or turn on **Expand abstracts** to open them all.
 - Articles are listed newest first. Turn on **Group by journal** to group them, then order the groups by **Date**, **Alphabetical**, or **Custom**. With Custom, drag a journal by its handle, or use the arrows, to set your own order.
+- In a grouped list, click a journal's name to fold its articles away, or use **Fold all** and **Expand all**. Paper Cart remembers which journals you folded.
 
 ### Export abstracts
 
@@ -169,9 +187,11 @@ On the **Journals** page, choose one or more journals and how many recent issues
 
 A large export can take a while. A progress bar under the button shows how far along it is, and **Cancel** stops it. You can leave the page while it runs; come back to Journals and the file downloads when it's ready.
 
+<img src="docs/images/screenshot-export.png" width="680" alt="Export abstracts with a progress bar and a Cancel button">
+
 ## Update Paper Cart
 
-When a new version is out, Paper Cart shows a notice at the top of the page. To update, quit Paper Cart, then run this in Terminal:
+Paper Cart checks for a new version each time it starts. When one is out, it shows a notice at the top of the page. To update, quit Paper Cart, then run this in Terminal:
 
 ```bash
 brew upgrade paper-cart
@@ -206,6 +226,7 @@ Upgrading, reinstalling, or uninstalling Paper Cart leaves this folder alone.
 - **Use a different folder.** Settings can save another folder for your library. Paper Cart uses it the next time it starts. Your previous library stays where it is, and a folder without a library starts empty.
 - **Keep more than one library.** One folder can hold several library files. Settings lists them and lets you choose which one is in use, rename one, export the one in use, or import a library file. Switching, renaming, and importing take effect right away.
 - **Import safely.** Importing a file with the same name as an existing one asks you to confirm first, and the existing file is kept until the upload checks out as a valid library.
+- **Choose a citation style.** Settings is also where you pick APA 7th or Chicago author-date 17th for **Copy citation**.
 
 ### Optional contact email for Crossref
 
@@ -236,7 +257,7 @@ uv tool install git+https://github.com/sunwookwak-polisci/Paper-Cart
 paper-cart
 ```
 
-If the `paper-cart` command isn't found, run `uv tool update-shell` and open a new terminal. Update with `uv tool upgrade paper-cart`. This also moves you to the newest code on the main branch. The update notice is for Homebrew installs only, so a uv install doesn't show them. On Linux the library is kept in `~/.local/share/paper-cart`, or in `$XDG_DATA_HOME/paper-cart` when that is set.
+If the `paper-cart` command isn't found, run `uv tool update-shell` and open a new terminal. Update with `uv tool upgrade paper-cart`. This also moves you to the newest code on the main branch. The update notice is for Homebrew installs only, so a uv install doesn't show it. On Linux the library is kept in `~/.local/share/paper-cart`, or in `$XDG_DATA_HOME/paper-cart` when that is set.
 
 ### Run from a checkout
 
