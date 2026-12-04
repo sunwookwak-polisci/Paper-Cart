@@ -241,7 +241,7 @@ wheels = [
 
 [[package]]
 name = "paper-cart"
-version = "0.1.11"
+version = "1.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
