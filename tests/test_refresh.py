@@ -8,7 +8,7 @@ from paper_cart.refresh import refresh_journals, window_start
 
 def test_later_window_reaches_a_week_before_the_last_check():
     today = date(2026, 9, 30)
-    assert window_start(None, today) == date(2026, 8, 31)
+    assert window_start(None, today) == date(2026, 7, 2)
     assert window_start("2026-09-10T15:04:05+00:00", today) == date(2026, 9, 3)
     # A check just after midnight UTC still asks for papers Crossref dated the day before.
     assert window_start("2026-11-01T00:10:00+00:00", date(2026, 11, 2)) <= date(2026, 10, 31)
@@ -48,7 +48,7 @@ def test_second_refresh_keeps_status_and_starts_at_the_last_check(tmp_path):
     assert [paper.status for paper in list_papers(db_path, "read_later")] == ["read_later"]
     assert list_papers(db_path, "new") == []
     assert starts == [
-        date(2026, 8, 31),
+        date(2026, 7, 2),
         datetime.fromisoformat(last_checked_at).date() - timedelta(days=7),
     ]
 
