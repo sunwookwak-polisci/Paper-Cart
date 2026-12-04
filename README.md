@@ -62,13 +62,13 @@
   </tr>
 </table>
 
-**Already installed?** Run `paper-cart`. Paper Cart opens in your browser at [http://127.0.0.1:8000](http://127.0.0.1:8000). If that address is taken, use the one Terminal prints. If Paper Cart is already running, the same command opens the page that's already there. Leave the Terminal window that started it open. Click **Quit** at the top of the page, or press **Control + C** in Terminal, to stop it.
+**Already installed?** Run `paper-cart` in terminal. Paper Cart opens in your browser at [http://127.0.0.1:8000](http://127.0.0.1:8000). If that address is taken, use the one Terminal prints. If Paper Cart is already running, the same command opens the page that's already there. Leave the Terminal window that started it open. Click **Quit** at the top of the page, or press **Control + C** in Terminal, to stop it.
 
 ## Install on a Mac
 
 These steps are for a Mac with Apple silicon or an Intel chip. On Linux, see [For developers](#for-developers). Windows isn't supported yet.
 
-Paper Cart is installed with [Homebrew](https://brew.sh). Run `brew --version` to check. If that does not print a version, install Homebrew from [brew.sh](https://brew.sh) first.
+Paper Cart is installed with [Homebrew](https://brew.sh). Run `brew --version` in terminal to check. If that does not print a version, install Homebrew from [brew.sh](https://brew.sh) first.
 
 ### Install Paper Cart
 
