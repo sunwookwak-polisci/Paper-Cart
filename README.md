@@ -62,7 +62,7 @@
   </tr>
 </table>
 
-**Already installed?** Open Terminal and run `paper-cart`. Paper Cart opens in your browser at [http://127.0.0.1:8000](http://127.0.0.1:8000). If that address is taken, use the one Terminal prints. If Paper Cart is already running, the same command opens the page that's already there. Leave the Terminal window that started it open. Click **Quit** at the top of the page, or press **Control + C** in Terminal, to stop it.
+**Already installed?** Run `paper-cart`. Paper Cart opens in your browser at [http://127.0.0.1:8000](http://127.0.0.1:8000). If that address is taken, use the one Terminal prints. If Paper Cart is already running, the same command opens the page that's already there. Leave the Terminal window that started it open. Click **Quit** at the top of the page, or press **Control + C** in Terminal, to stop it.
 
 ## Install on a Mac
 
@@ -94,7 +94,7 @@ Click **Quit** at the top of the Paper Cart page. You can also press **Control +
 
 Paper Cart tabs you left open say that it has stopped, so you know you can close them.
 
-Next time, open Terminal and run `paper-cart`.
+Next time, run `paper-cart`.
 
 ## Using Paper Cart
 
