@@ -3,9 +3,10 @@
 class PaperCart < Formula
   desc "Follow journals you choose and keep the papers you mean to read"
   homepage "https://github.com/sunwookwak-polisci/Paper-Cart"
-  url "https://github.com/sunwookwak-polisci/Paper-Cart/releases/download/v1.2.0/paper_cart-1.2.0-py3-none-any.whl", using: :nounzip
+  url "https://github.com/sunwookwak-polisci/Paper-Cart/releases/download/v0.2.0/paper_cart-0.2.0-py3-none-any.whl", using: :nounzip
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "MIT"
+  version_scheme 1 # Allow upgrades from the misnumbered 1.2.0 release to 0.2.0.
 
   depends_on "uv" => :build
   depends_on :macos

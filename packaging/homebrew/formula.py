@@ -35,6 +35,7 @@ class PaperCart < Formula
   url "https://github.com/{repo}/releases/download/v{version}/paper_cart-{version}-py3-none-any.whl", using: :nounzip
   sha256 "{sha256}"
   license "MIT"
+  version_scheme 1 # Allow upgrades from the misnumbered 1.2.0 release to 0.2.0.
 
   depends_on "uv" => :build
   depends_on :macos
