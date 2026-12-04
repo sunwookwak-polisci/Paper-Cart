@@ -217,7 +217,7 @@ On a Mac, your library is kept in this folder.
 ~/Library/Application Support/Paper Cart
 ```
 
-The `~` stands for your home folder. To open it in Finder, choose **Go → Go to Folder…** (or press **Shift + ⌘ + G**), paste the path above, and press **Return**. Terminal also prints the folder each time Paper Cart starts.
+To open it in Finder, choose **Go → Go to Folder…** (or press **Shift + ⌘ + G**), paste the path above, and press **Return**. Terminal also prints the folder each time Paper Cart starts.
 
 Upgrading, reinstalling, or uninstalling Paper Cart leaves this folder alone.
 
