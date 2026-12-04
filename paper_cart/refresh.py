@@ -28,7 +28,7 @@ class RefreshReport:
     errors: list[str] = field(default_factory=list)
 
 
-FIRST_LOOK_BACK = timedelta(days=30)
+FIRST_LOOK_BACK = timedelta(days=90)
 # Crossref can list a paper hours or days after the date it gives it, so each
 # check reaches back past the last one. A paper seen twice keeps its list.
 OVERLAP = timedelta(days=7)

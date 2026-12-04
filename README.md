@@ -135,7 +135,7 @@ Paper Cart tabs you left open say that it has stopped, so you know you can close
 3. Tick the journals you want and click **Add to cart**.
 4. Click **Subscribe**.
 
-Paper Cart starts loading articles from the last 30 days. They show up under **New** when loading finishes, and you can keep using Paper Cart in the meantime.
+Paper Cart starts loading articles from the last 90 days. They show up under **New** when loading finishes, and you can keep using Paper Cart in the meantime.
 
 Paper Cart checks for new articles each time it starts. Click **Update** at the top right of the page to check again at any time.
 
@@ -236,7 +236,7 @@ Crossref offers faster, more reliable service to people who include a contact em
 
 Paper Cart asks the free [Crossref API](https://api.crossref.org) for recent articles from each journal you follow. It's the same source [Paper Picnic](https://paper-picnic.com/about) uses. Journal RSS feeds are not used in this version.
 
-- The first check for a new journal looks back 30 days. Later checks start a week before that journal's last check, so papers published since then, and papers Crossref lists late, still show up.
+- The first check for a new journal looks back 90 days. Later checks start a week before that journal's last check, so papers published since then, and papers Crossref lists late, still show up.
 - Each article is stored once, by its DOI. Later updates refresh its details and leave your reading status alone.
 - Nothing is skipped because of its title. Editorials, corrections, and similar notices show up too, so a real article is never missed. Dismiss the ones you don't need.
 - Abstracts appear when the publisher shares them with Crossref. The DOI link is always there.
