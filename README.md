@@ -62,41 +62,15 @@
   </tr>
 </table>
 
+**Already installed?** Open Terminal and run `paper-cart`. Paper Cart opens in your browser at [http://127.0.0.1:8000](http://127.0.0.1:8000). If that address is taken, use the one Terminal prints. If Paper Cart is already running, the same command opens the page that's already there. Leave the Terminal window that started it open. Click **Quit** at the top of the page, or press **Control + C** in Terminal, to stop it.
+
 ## Install on a Mac
 
-These steps are for a Mac only. On Linux, see [For developers](#for-developers). Windows isn't supported yet.
+These steps are for a Mac with Apple silicon or an Intel chip. On Linux, see [For developers](#for-developers). Windows isn't supported yet.
 
-Paper Cart is installed with [Homebrew](https://brew.sh), a free and widely used tool for installing apps on a Mac. You'll copy and paste a few commands into **Terminal**, an app that comes with every Mac. You only need to do steps 1 to 3 once.
+Paper Cart is installed with [Homebrew](https://brew.sh). Run `brew --version` to check. If that does not print a version, install Homebrew from [brew.sh](https://brew.sh) first.
 
-Paper Cart works on Macs with Apple silicon or Intel chips.
-
-### Step 1. Open Terminal
-
-1. Press **Command (⌘) + Space** to open Spotlight search.
-2. Type **Terminal** and press **Return**.
-
-A window with a blinking cursor opens. To run a command from this page, copy it, click in the Terminal window, paste it with **⌘ + V**, and press **Return**.
-
-You can also find Terminal in Finder under **Applications → Utilities**.
-
-### Step 2. Install Homebrew
-
-If you already have Homebrew, skip to step 3. Not sure? Run this command. If it prints a version number, you have it.
-
-```bash
-brew --version
-```
-
-To install Homebrew:
-
-1. Go to [brew.sh](https://brew.sh) and copy the install command shown near the top of the page.
-2. Paste it into Terminal and press **Return**.
-3. When asked, type your Mac login password and press **Return**. Nothing appears on screen while you type the password. That's normal.
-4. Press **Return** again if the installer asks you to continue. It may also download Apple's Command Line Tools, which can take a while.
-5. When it finishes, look at the last lines it printed. If you see **Next steps** with commands to run, copy and paste those commands into Terminal too. Macs with Apple silicon usually need this.
-6. Quit Terminal (**⌘ + Q**), open it again, and run `brew --version` to check that Homebrew works.
-
-### Step 3. Install Paper Cart
+### Install Paper Cart
 
 ```bash
 brew install sunwookwak-polisci/paper-cart/paper-cart
@@ -104,7 +78,7 @@ brew install sunwookwak-polisci/paper-cart/paper-cart
 
 Homebrew downloads Paper Cart and everything it needs. When it's done, it prints a short note that says where your library is kept.
 
-### Step 4. Start Paper Cart
+### Start Paper Cart
 
 ```bash
 paper-cart
@@ -112,19 +86,15 @@ paper-cart
 
 Paper Cart opens in your web browser. If the browser doesn't open by itself, go to **[http://127.0.0.1:8000](http://127.0.0.1:8000)**. This address points to your own computer, so only you can see the page.
 
-Leave the Terminal window open while you use Paper Cart. Terminal also shows the address and where your library is saved.
-
-A few things worth knowing:
-
-- Next time, just open Terminal and run `paper-cart` again.
-- If Paper Cart is already running, `paper-cart` opens the page that's already there.
-- If another program is already using that address, Paper Cart picks the next free one and prints it in Terminal.
+Leave the Terminal window open while you use Paper Cart. Terminal prints the address and where your library is saved. If another program is already using that address, Paper Cart picks the next free one and prints it. If Paper Cart is already running, `paper-cart` opens the page that's already there.
 
 ### Stop Paper Cart
 
-Click **Quit** at the top of the Paper Cart page. You can also click the Terminal window and press **Control + C**. Your library is saved either way.
+Click **Quit** at the top of the Paper Cart page. You can also press **Control + C** in Terminal. Your library is saved either way.
 
 Paper Cart tabs you left open say that it has stopped, so you know you can close them.
+
+Next time, open Terminal and run `paper-cart`.
 
 ## Using Paper Cart
 
