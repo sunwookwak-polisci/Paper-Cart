@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass
 from datetime import date
 from typing import Callable, Iterable
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 
@@ -24,6 +24,14 @@ _DOI_PREFIX = re.compile(r"(?i)^https?://(dx\.)?doi\.org/")
 
 class CrossrefError(Exception):
     """A Crossref request failed without including the request URL."""
+
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class DoiNotFound(CrossrefError):
+    """Crossref has no record for a DOI."""
 
 
 @dataclass(frozen=True)
@@ -69,6 +77,16 @@ class IssueGroup:
         return (self.volume or "", self.issue or "")
 
 
+@dataclass(frozen=True)
+class WorkHit:
+    """One article looked up by DOI, with the journal it appeared in."""
+
+    paper: PaperHit
+    journal_title: str
+    issns: tuple[str, ...]
+    publisher: str
+
+
 def user_agent(mailto: str | None) -> str:
     if mailto:
         return f"{USER_AGENT} (mailto:{mailto})"
@@ -89,6 +107,22 @@ def normalize_issns(values: Iterable[str]) -> tuple[str, ...]:
         if issn and issn not in found:
             found.append(issn)
     return tuple(found)
+
+
+_DOI_SHAPE = re.compile(r"^10\.\d{4,9}/\S+$")
+_DOI_LEAD = re.compile(r"(?i)^(doi:\s*|(https?://)?(dx\.)?doi\.org/)")
+
+
+def parse_doi(value: str) -> str | None:
+    """A DOI typed or pasted by hand, or None when it does not look like one.
+
+    Accepts a bare DOI, "doi:10...", or a doi.org link, and drops trailing
+    punctuation picked up when copying from a sentence.
+    """
+    doi = _DOI_LEAD.sub("", value.strip()).strip().rstrip(".,;")
+    if not _DOI_SHAPE.match(doi):
+        return None
+    return doi.lower()
 
 
 def normalize_doi(value: str) -> str:
@@ -157,6 +191,54 @@ def recent_works_url(
     if mailto:
         params["mailto"] = mailto
     return f"{API}/works?{urlencode(params)}"
+
+
+def work_url(doi: str, *, mailto: str | None = None) -> str:
+    url = f"{API}/works/{quote(doi, safe='/')}"
+    if mailto:
+        url += "?" + urlencode({"mailto": mailto})
+    return url
+
+
+def fetch_work(
+    doi: str,
+    *,
+    mailto: str | None = None,
+    client: httpx.Client | None = None,
+) -> WorkHit:
+    """Look up one journal article by DOI, however old it is.
+
+    Raises DoiNotFound when Crossref has no record of the DOI, and
+    CrossrefError when the DOI is not a journal article.
+    """
+    owns_client = client is None
+    client = client or _client(mailto)
+    try:
+        try:
+            payload = _get_json(client, work_url(doi, mailto=mailto), mailto)
+        except CrossrefError as exc:
+            if exc.status == 404:
+                raise DoiNotFound(f"Crossref has no record of {doi}.") from exc
+            raise
+    finally:
+        if owns_client:
+            client.close()
+    item = payload.get("message")
+    if not isinstance(item, dict):
+        raise CrossrefError("Crossref returned an unreadable response.")
+    paper = parse_work(item)
+    if paper is None:
+        raise CrossrefError(f"{doi} is not a journal article, so it can't go in a list.")
+    issns = normalize_issns(item.get("ISSN") or [])
+    journal_title = _first_text(item.get("container-title"))
+    if not issns or not journal_title:
+        raise CrossrefError(f"Crossref doesn't say which journal published {doi}.")
+    return WorkHit(
+        paper=paper,
+        journal_title=journal_title,
+        issns=issns,
+        publisher=_first_text(item.get("publisher")),
+    )
 
 
 def search_journals(
@@ -604,7 +686,9 @@ def _get_json(client: httpx.Client, url: str, mailto: str | None) -> dict:
         if response.status_code == 429:
             raise CrossrefError("Crossref asked us to slow down. Try again in a moment.")
         if response.status_code >= 400:
-            raise CrossrefError(f"Crossref returned {response.status_code}.")
+            raise CrossrefError(
+                f"Crossref returned {response.status_code}.", status=response.status_code
+            )
         try:
             payload = response.json()
         except ValueError as exc:

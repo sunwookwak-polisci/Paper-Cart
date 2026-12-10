@@ -181,6 +181,16 @@ def subscribe_journal(
             "SELECT id FROM journals WHERE primary_issn = ?",
             (primary,),
         ).fetchone()
+        if existing is None:
+            # A paper added by DOI may have saved this journal under another of its ISSNs.
+            existing = next(
+                (
+                    row
+                    for row in connection.execute("SELECT id, issns FROM journals ORDER BY id")
+                    if set(issns) & set(json.loads(row["issns"]))
+                ),
+                None,
+            )
         if existing is not None:
             connection.execute(
                 """
@@ -295,6 +305,87 @@ def upsert_papers(
                 ),
             )
     return added
+
+
+def paper_status(db_path: Path, doi: str) -> str | None:
+    with connect(db_path) as connection:
+        row = connection.execute("SELECT status FROM papers WHERE doi = ?", (doi,)).fetchone()
+    return None if row is None else str(row["status"])
+
+
+def add_paper(db_path: Path, work, status: str) -> str | None:
+    """Save one paper looked up by DOI straight into a list.
+
+    `work` is a crossref.WorkHit. A journal the library doesn't know yet is
+    saved unsubscribed, so its papers group under it without a refresh ever
+    fetching the rest of it. Returns None when the paper was added, or the
+    list it is already in, which is left for the caller to move with history.
+    """
+    if status not in STATUSES or status == "removed":
+        raise ValueError(status)
+    paper = work.paper
+    with connect(db_path) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        existing = connection.execute(
+            "SELECT status FROM papers WHERE doi = ?", (paper.doi,)
+        ).fetchone()
+        if existing is not None:
+            return str(existing["status"])
+        journal_id = _journal_for_issns(connection, work.journal_title, work.issns, work.publisher)
+        now = utcnow()
+        event = MILESTONES.get(status)
+        first = {f"first_{name}_at": now if name == event else None for name in MILESTONES.values()}
+        fields = getattr(paper, "citation", None)
+        connection.execute(
+            """
+            INSERT INTO papers (
+                doi, journal_id, journal_title, title, authors, abstract,
+                published_date, url, first_seen_at, status, status_updated_at,
+                citation_data, first_sorted_at, first_started_at, first_completed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                paper.doi,
+                journal_id,
+                work.journal_title,
+                paper.title,
+                paper.authors,
+                paper.abstract,
+                paper.published_date,
+                paper.url,
+                now,
+                status,
+                now,
+                json.dumps(fields, ensure_ascii=False) if fields is not None else None,
+                first["first_sorted_at"],
+                first["first_started_at"],
+                first["first_completed_at"],
+            ),
+        )
+    return None
+
+
+def _journal_for_issns(
+    connection: sqlite3.Connection, title: str, issns: Sequence[str], publisher: str
+) -> int:
+    """The journal sharing an ISSN with `issns`, saved unsubscribed if there is none."""
+    wanted = set(issns)
+    matches = [
+        row
+        for row in connection.execute("SELECT id, issns, subscribed FROM journals")
+        if wanted & set(json.loads(row["issns"]))
+    ]
+    if matches:
+        matches.sort(key=lambda row: (not row["subscribed"], row["id"]))
+        return int(matches[0]["id"])
+    cursor = connection.execute(
+        """
+        INSERT INTO journals (title, primary_issn, issns, publisher, subscribed, created_at)
+        VALUES (?, ?, ?, ?, 0, ?)
+        """,
+        (title, issns[0], json.dumps(list(issns)), publisher, utcnow()),
+    )
+    return int(cursor.lastrowid)
 
 
 def mark_checked(db_path: Path, journal_id: int, when: str | None = None) -> None:

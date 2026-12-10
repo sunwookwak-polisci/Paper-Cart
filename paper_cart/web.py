@@ -28,7 +28,10 @@ from paper_cart.config import (
 )
 from paper_cart.crossref import (
     CrossrefError,
+    DoiNotFound,
     fetch_papers as default_fetch,
+    fetch_work as default_fetch_work,
+    parse_doi,
     fetch_citations as default_fetch_citations,
     fetch_recent_issues as default_fetch_issues,
     normalize_issns,
@@ -53,6 +56,7 @@ from paper_cart.db import (
     Paper,
     library_lock,
     add_cart_item,
+    add_paper,
     clear_cart,
     ensure_custom_order,
     get_journal,
@@ -65,6 +69,7 @@ from paper_cart.db import (
     move_journal,
     move_papers,
     move_papers_from,
+    paper_status,
     remove_cart_item,
     set_journal_order,
     set_setting,
@@ -139,6 +144,10 @@ NAV = (
     ("removed", "/removed", "Removed"),
 )
 
+# Lists a paper can be added to by DOI, in the order the form offers them.
+ADD_TARGETS = ("new", "read_later", "reading", "done")
+LIST_PATHS = {status: path for status, path, _ in NAV}
+
 # Sorting calls sit on the left of each paper; reading progress sits on the right.
 STATUS_GROUPS = (
     (("new", "New"), ("read_later", "To Read"), ("dismissed", "Dismiss")),
@@ -153,6 +162,7 @@ def create_app(
     fetch=None,
     fetch_issues=None,
     fetch_citations=None,
+    fetch_work=None,
 ) -> FastAPI:
     if data_dir is None:
         folder, source = resolve_data_dir(None)
@@ -195,6 +205,7 @@ def create_app(
     app.state.search_journals = search or default_search
     app.state.fetch_papers = fetch or default_fetch
     app.state.fetch_recent_issues = fetch_issues or default_fetch_issues
+    app.state.fetch_work = fetch_work or default_fetch_work
     # A test that fakes the paper fetch makes no citation lookups unless it fakes those too.
     app.state.fetch_citations = fetch_citations or (default_fetch_citations if fetch is None else None)
     app.state.shutdown = None
@@ -202,6 +213,8 @@ def create_app(
     app.state.history = History()
     # The last Undo or Redo note, shown on the page whose link carries its key.
     app.state.history_note = ("", "")
+    # The last Add by DOI result: (key, message, worked, DOI to keep in the box, link to the paper).
+    app.state.add_note = ("", "", False, "", "")
 
     @app.get("/")
     def inbox(request: Request):
@@ -533,6 +546,71 @@ def create_app(
             raise HTTPException(status_code=404, detail="Paper not found.")
         return RedirectResponse(_after_move(next, skipped), status_code=303)
 
+    @app.post("/papers/add")
+    def add_by_doi(
+        request: Request,
+        doi: str = Form(""),
+        status: str = Form("new"),
+        next: str = Form("/"),
+    ):
+        if status not in ADD_TARGETS:
+            raise HTTPException(status_code=400, detail="Unknown list.")
+        db_path = request.app.state.db_path
+        target = STATUS_LABELS[status]
+        typed = doi.strip()
+
+        def answer(message: str, *, worked: bool, location: str) -> RedirectResponse:
+            key = uuid.uuid4().hex[:8]
+            # Papers sort newest first, so an old one lands far down the list.
+            show = _list_path(LIST_PATHS[status], clean) if worked and clean else ""
+            request.app.state.add_note = (key, message, worked, "" if worked else typed, show)
+            location = safe_next(location)
+            joiner = "&" if "?" in location else "?"
+            return RedirectResponse(
+                f"{location}{joiner}{urlencode({'added': key})}", status_code=303
+            )
+
+        clean: str | None = None
+        if not typed:
+            return answer("Type or paste a DOI.", worked=False, location=next)
+        clean = parse_doi(typed)
+        if clean is None:
+            return answer(
+                f"“{typed}” doesn't look like a DOI. A DOI starts with 10., "
+                "like 10.1017/S0003055423000011.",
+                worked=False,
+                location=next,
+            )
+        landing = LIST_PATHS[status]
+        before = paper_status(db_path, clean)
+        if before is None:
+            error = _config_error(request)
+            if error:
+                return answer(error, worked=False, location=next)
+            try:
+                work = request.app.state.fetch_work(clean, mailto=_mailto(request))
+            except DoiNotFound:
+                return answer(
+                    f"Crossref has no paper with the DOI {clean}. Check it for typos.",
+                    worked=False,
+                    location=next,
+                )
+            except CrossrefError as exc:
+                return answer(str(exc), worked=False, location=next)
+            before = add_paper(db_path, work, status)
+            if before is None:
+                return answer(
+                    f"Added “{work.paper.title}” to {target}.", worked=True, location=landing
+                )
+        if before == status:
+            return answer(f"That paper is already in {target}.", worked=True, location=landing)
+        _move_papers(request, [clean], status)
+        return answer(
+            f"That paper was in {STATUS_LABELS[before]}. Moved it to {target}.",
+            worked=True,
+            location=landing,
+        )
+
     @app.post("/undo")
     def undo(request: Request, next: str = Form("/")):
         step = request.app.state.history.undo(request.app.state.db_path)
@@ -852,6 +930,19 @@ def history_buttons(request: Request) -> dict[str, str]:
     return {"undo": undo, "redo": redo, "next": next_path, "note": note}
 
 
+def add_by_doi_form(request: Request) -> dict:
+    """The Add by DOI result to show on this page, if its link carries the key."""
+    key, message, worked, typed, show = request.app.state.add_note
+    shown = bool(key) and request.query_params.get("added") == key
+    return {
+        "message": message if shown else "",
+        "worked": worked,
+        "show": show,
+        "typed": typed if shown else "",
+        "targets": [(status, STATUS_LABELS[status]) for status in ADD_TARGETS],
+    }
+
+
 def _with_history_note(app: FastAPI, next_path: str, note: str) -> str:
     """Return to the page with a key that shows this Undo or Redo note there."""
     key = uuid.uuid4().hex[:8]
@@ -862,6 +953,7 @@ def _with_history_note(app: FastAPI, next_path: str, note: str) -> str:
 
 
 templates.env.globals["history_buttons"] = history_buttons
+templates.env.globals["add_by_doi_form"] = add_by_doi_form
 
 
 def _papers(request: Request, status: str):

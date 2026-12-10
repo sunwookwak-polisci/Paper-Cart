@@ -1189,12 +1189,14 @@ def test_bulk_status_moves_selected_papers(tmp_path):
     assert 'id="bulk-form"' in inbox.text
     assert inbox.text.count('form="bulk-form"') == 3
     assert "Remove selected" not in inbox.text
-    assert 'name="status" value="new"' not in inbox.text
+    # The Add by DOI form above the list offers every list; the papers' own buttons don't.
+    papers_part = inbox.text[inbox.text.index('class="toolbar"'):]
+    assert 'name="status" value="new"' not in papers_part
     assert inbox.text.count('class="status-group"') == 8
-    assert inbox.text.index('value="dismissed"') < inbox.text.index('value="reading"')
-    assert inbox.text.index('value="reading"') < inbox.text.index('value="done"')
-    reading_tab = client.get("/reading")
-    assert 'name="status" value="reading"' not in reading_tab.text
+    assert papers_part.index('value="dismissed"') < papers_part.index('value="reading"')
+    assert papers_part.index('value="reading"') < papers_part.index('value="done"')
+    reading_tab = client.get("/reading").text
+    assert 'name="status" value="reading"' not in reading_tab[reading_tab.index('class="toolbar"'):]
 
     moved = client.post(
         "/papers/status/bulk",
