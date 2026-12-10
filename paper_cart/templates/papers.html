@@ -37,6 +37,29 @@
     <button type="submit">Search</button>
   </div>
 </form>
+{% set adding = add_by_doi_form(request) %}
+{% if adding.message %}
+<p class="banner" role="status" data-add-doi-note>{{ adding.message }}{% if adding.show %} <a href="{{ adding.show }}">Show it</a>{% endif %}</p>
+{% endif %}
+{% set add_default = active if active in adding.targets | map("first") else "new" %}
+<details class="add-doi"{% if adding.typed %} open{% endif %}>
+  <summary>Add a paper by DOI</summary>
+  <form method="post" action="/papers/add">
+    <input type="hidden" name="next" value="{{ list_path }}">
+    <label for="add-doi">DOI or doi.org link, for papers older than your journal updates or from journals you don't follow</label>
+    <div class="search-row">
+      <input id="add-doi" name="doi" type="text" value="{{ adding.typed }}" placeholder="10.1017/S0003055423000011" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="add-doi-targets">
+      {#- Enter adds to the list this page shows: the first submit button is the one Enter presses. #}
+      <button type="submit" name="status" value="{{ add_default }}" class="visually-hidden" tabindex="-1" aria-hidden="true">Add</button>
+      <span>Add to</span>
+      {% for value, label in adding.targets %}
+      <button type="submit" name="status" value="{{ value }}"{% if value == add_default %} class="primary"{% endif %}>{{ label }}</button>
+      {% endfor %}
+    </div>
+  </form>
+</details>
 <div class="toolbar">
   <form method="post" action="/view">
     <input type="hidden" name="next" value="{{ list_path }}">

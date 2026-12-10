@@ -690,6 +690,44 @@ button.icon-button .trash-icon {
 
 .update-notice { margin-top: 1rem; }
 
+details.add-doi {
+  margin: -0.6rem 0 1.25rem;
+  font-family: var(--sans);
+}
+
+.add-doi > summary {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.add-doi[open] > summary { margin-bottom: 0.55rem; }
+
+.add-doi label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.add-doi input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.add-doi-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 0.5rem;
+  font-size: 0.88rem;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
