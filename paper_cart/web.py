@@ -473,6 +473,8 @@ def create_app(
         next: str = Form("/"),
         group: str = Form(""),
         group_sort: str = Form(""),
+        paper_order: str = Form(""),
+        list_status: str = Form(""),
         order_open: str = Form(""),
         abstracts: str = Form(""),
         journals: str = Form(""),
@@ -486,6 +488,8 @@ def create_app(
             set_setting(db_path, "group_sort", group_sort)
             if group_sort == "custom":
                 ensure_custom_order(db_path)
+        if paper_order in {"newest", "oldest"} and list_status in VIEWS:
+            set_setting(db_path, f"paper_order_{list_status}", paper_order)
         if order_open in {"0", "1"}:
             set_setting(db_path, "order_open", order_open)
         if abstracts in {"0", "1"}:
@@ -868,7 +872,11 @@ def _papers(request: Request, status: str):
     group_sort = get_setting(db_path, "group_sort", "date")
     if group_sort not in {"date", "alpha", "custom"}:
         group_sort = "date"
-    papers = list_papers(db_path, status, query=query)
+    # Each list remembers its own order; newest first until changed.
+    paper_order = get_setting(db_path, f"paper_order_{status}", "newest")
+    if paper_order not in {"newest", "oldest"}:
+        paper_order = "newest"
+    papers = list_papers(db_path, status, query=query, oldest_first=paper_order == "oldest")
     style = _citation_style(db_path)
     order_journals = list_journals_by_rank(db_path) if grouped else []
     refreshing = bool(request.app.state.refreshing)
@@ -890,6 +898,7 @@ def _papers(request: Request, status: str):
             folded_journals=_folded_titles(db_path, papers) if grouped else set(),
             grouped=grouped,
             group_sort=group_sort,
+            paper_order=paper_order,
             order_journals=order_journals if group_sort == "custom" else [],
             order_open=get_setting(db_path, "order_open", "1") == "1",
             abstracts_open=get_setting(db_path, "abstracts_open", "0") == "1",

@@ -451,8 +451,11 @@ def replay_changes(
 ALL_PAPERS = "all"
 
 
-def list_papers(db_path: Path, status: str, *, query: str = "") -> list[Paper]:
-    """List papers in one status, or every paper outside the trash for "all"."""
+def list_papers(
+    db_path: Path, status: str, *, query: str = "", oldest_first: bool = False
+) -> list[Paper]:
+    """List papers in one status, or every paper outside the trash for "all".
+    Newest first unless oldest_first; papers without a date always come last."""
     if status == ALL_PAPERS:
         statement = "SELECT * FROM papers WHERE status != 'removed'"
         parameters: list[object] = []
@@ -471,9 +474,10 @@ def list_papers(db_path: Path, status: str, *, query: str = "") -> list[Paper]:
             )
         """
         parameters.extend((like, like, like, like, like))
-    statement += """
-        ORDER BY published_date IS NULL, published_date DESC,
-                 first_seen_at DESC, title COLLATE NOCASE
+    direction = "ASC" if oldest_first else "DESC"
+    statement += f"""
+        ORDER BY published_date IS NULL, published_date {direction},
+                 first_seen_at {direction}, title COLLATE NOCASE
     """
     with connect(db_path) as connection:
         rows = connection.execute(statement, parameters).fetchall()

@@ -595,6 +595,67 @@ def test_expand_abstracts_toggle_is_remembered(tmp_path):
     assert '<details class="abstract">' in client.get("/").text
 
 
+def test_each_list_remembers_newest_or_oldest_first(tmp_path):
+    from fastapi.testclient import TestClient
+
+    app = create_app(tmp_path, search=_search, fetch=_fetch)
+    db_path = tmp_path / "library.sqlite"
+    alpha = subscribe_journal(db_path, title="Alpha Journal", issns=("1111-1111",), publisher="")
+    beta = subscribe_journal(db_path, title="Beta Journal", issns=("2222-2222",), publisher="")
+    upsert_papers(
+        db_path,
+        alpha,
+        "Alpha Journal",
+        [
+            _hit("10.1000/old", "Older paper", "2026-01-01", "Ada Lovelace", ""),
+            _hit("10.1000/late", "November paper", "2026-11-01", "Ada Lovelace", ""),
+            _hit("10.1000/undated", "Undated paper", None, "Ada Lovelace", ""),
+        ],
+    )
+    upsert_papers(
+        db_path,
+        beta,
+        "Beta Journal",
+        [_hit("10.1000/mid", "August paper", "2026-08-01", "Grace Hopper", "")],
+    )
+    client = TestClient(app, base_url="http://127.0.0.1")
+
+    def order(page: str) -> list[str]:
+        text = client.get(page).text
+        titles = ["Older paper", "August paper", "November paper", "Undated paper"]
+        return sorted(titles, key=text.index)
+
+    newest = client.get("/").text
+    assert 'name="paper_order" value="newest" class="is-current" aria-pressed="true"' in newest
+    assert order("/") == ["November paper", "August paper", "Older paper", "Undated paper"]
+
+    moved = client.post(
+        "/view",
+        data={"paper_order": "oldest", "list_status": "new", "next": "/?q=paper"},
+        follow_redirects=False,
+    )
+    assert moved.headers["location"] == "/?q=paper"
+    oldest = client.get("/").text
+    assert 'name="paper_order" value="oldest" class="is-current" aria-pressed="true"' in oldest
+    assert order("/") == ["Older paper", "August paper", "November paper", "Undated paper"]
+    assert order("/?q=paper") == ["Older paper", "August paper", "November paper", "Undated paper"]
+
+    # Other lists keep their own order.
+    assert order("/all") == ["November paper", "August paper", "Older paper", "Undated paper"]
+
+    # Grouped lists order papers inside each journal the same way.
+    client.post("/view", data={"group": "1", "next": "/"}, follow_redirects=False)
+    grouped = client.get("/").text
+    assert grouped.index("Older paper") < grouped.index("November paper")
+    client.post("/view", data={"group": "0", "next": "/"}, follow_redirects=False)
+
+    client.post("/view", data={"paper_order": "sideways", "list_status": "new", "next": "/"})
+    client.post("/view", data={"paper_order": "oldest", "list_status": "bogus", "next": "/"})
+    assert order("/") == ["Older paper", "August paper", "November paper", "Undated paper"]
+    client.post("/view", data={"paper_order": "newest", "list_status": "new", "next": "/"})
+    assert order("/")[0] == "November paper"
+
+
 def test_export_abstracts_fetches_older_issues_without_changing_library(tmp_path):
     from fastapi.testclient import TestClient
 
