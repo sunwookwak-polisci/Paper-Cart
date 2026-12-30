@@ -547,11 +547,15 @@ def list_papers(
 ) -> list[Paper]:
     """List papers in one status, or every paper outside the trash for "all".
     Newest first unless oldest_first; papers without a date always come last."""
+    statement = """
+        SELECT doi, journal_title, title, authors, abstract, published_date, url, status, citation_data
+        FROM papers
+    """
     if status == ALL_PAPERS:
-        statement = "SELECT * FROM papers WHERE status != 'removed'"
+        statement += " WHERE status != 'removed'"
         parameters: list[object] = []
     else:
-        statement = "SELECT * FROM papers WHERE status = ?"
+        statement += " WHERE status = ?"
         parameters = [status]
     for term in query.split():
         like = _like_term(term)
@@ -571,21 +575,7 @@ def list_papers(
                  first_seen_at {direction}, title COLLATE NOCASE
     """
     with connect(db_path) as connection:
-        rows = connection.execute(statement, parameters).fetchall()
-    return [
-        Paper(
-            doi=row["doi"],
-            journal_title=row["journal_title"],
-            title=row["title"],
-            authors=row["authors"],
-            abstract=row["abstract"],
-            published_date=row["published_date"],
-            url=row["url"],
-            status=row["status"],
-            citation_data=row["citation_data"],
-        )
-        for row in rows
-    ]
+        return [Paper(**row) for row in connection.execute(statement, parameters)]
 
 
 def dois_missing_citations(db_path: Path, limit: int) -> list[str]:
@@ -628,24 +618,36 @@ def status_counts(db_path: Path) -> dict[str, int]:
 
 
 def get_setting(db_path: Path, key: str, default: str) -> str:
+    return get_settings(db_path, key).get(key, default)
+
+
+def get_settings(db_path: Path, *keys: str) -> dict[str, str]:
+    """Read the requested preferences together, omitting missing keys."""
+    if not keys:
+        return {}
+    placeholders = ", ".join("?" for _ in keys)
     with connect(db_path) as connection:
-        row = connection.execute(
-            "SELECT value FROM settings WHERE key = ?",
-            (key,),
-        ).fetchone()
-    if row is None:
-        return default
-    return str(row["value"])
+        rows = connection.execute(
+            f"SELECT key, value FROM settings WHERE key IN ({placeholders})", keys
+        )
+        return {row["key"]: str(row["value"]) for row in rows}
 
 
 def set_setting(db_path: Path, key: str, value: str) -> None:
+    set_settings(db_path, {key: value})
+
+
+def set_settings(db_path: Path, settings: dict[str, str]) -> None:
+    """Save one form's preferences in a single transaction."""
+    if not settings:
+        return
     with connect(db_path) as connection:
-        connection.execute(
+        connection.executemany(
             """
             INSERT INTO settings (key, value) VALUES (?, ?)
             ON CONFLICT(key) DO UPDATE SET value = excluded.value
             """,
-            (key, value),
+            settings.items(),
         )
 
 
@@ -703,98 +705,81 @@ def clear_cart(db_path: Path) -> None:
 
 def list_journals_by_rank(db_path: Path) -> list[Journal]:
     with connect(db_path) as connection:
-        rows = connection.execute(
-            """
-            SELECT * FROM journals
-            WHERE subscribed = 1
-            ORDER BY sort_rank IS NULL, sort_rank ASC, title COLLATE NOCASE
-            """
-        ).fetchall()
+        return _ranked_journals(connection)
+
+
+def _ranked_journals(connection: sqlite3.Connection) -> list[Journal]:
+    rows = connection.execute(
+        """
+        SELECT * FROM journals
+        WHERE subscribed = 1
+        ORDER BY sort_rank IS NULL, sort_rank ASC, title COLLATE NOCASE
+        """
+    )
     return [_journal_from_row(row) for row in rows]
 
 
 def ensure_custom_order(db_path: Path) -> None:
     """Give unranked subscribed journals a rank, using newest paper date."""
-    journals = list_journals(db_path, subscribed_only=True)
-    unranked = [journal for journal in journals if journal.sort_rank is None]
-    if not unranked:
-        return
-    latest = _latest_dates(db_path)
-    unranked.sort(key=lambda journal: journal.title.casefold())
-    dated = [journal for journal in unranked if latest.get(journal.id)]
-    undated = [journal for journal in unranked if not latest.get(journal.id)]
-    dated.sort(key=lambda journal: latest[journal.id], reverse=True)
-    unranked = dated + undated
-    ranked = [journal.sort_rank for journal in journals if journal.sort_rank is not None]
-    start = 0 if not ranked else max(ranked) + 1
     with connect(db_path) as connection:
-        for offset, journal in enumerate(unranked):
-            connection.execute(
-                "UPDATE journals SET sort_rank = ? WHERE id = ?",
-                (start + offset, journal.id),
-            )
+        journals = _ranked_journals(connection)
+        unranked = [journal for journal in journals if journal.sort_rank is None]
+        if not unranked:
+            return
+        latest = _latest_dates(connection)
+        unranked.sort(key=lambda journal: journal.title.casefold())
+        unranked.sort(key=lambda journal: latest.get(journal.id, ""), reverse=True)
+        ranked = [journal.sort_rank for journal in journals if journal.sort_rank is not None]
+        _save_ranks(connection, unranked, start=max(ranked, default=-1) + 1)
+
+
+def _save_ranks(connection: sqlite3.Connection, journals: list[Journal], *, start: int = 0) -> None:
+    changes = [
+        (rank, journal.id)
+        for rank, journal in enumerate(journals, start)
+        if journal.sort_rank != rank
+    ]
+    if changes:
+        connection.executemany("UPDATE journals SET sort_rank = ? WHERE id = ?", changes)
 
 
 def set_journal_order(db_path: Path, journal_ids: list[int]) -> None:
     if not journal_ids:
         return
-    journals = list_journals_by_rank(db_path)
-    known = {journal.id for journal in journals}
-    ordered: list[int] = []
-    seen: set[int] = set()
-    for journal_id in journal_ids:
-        if journal_id in known and journal_id not in seen:
-            ordered.append(journal_id)
-            seen.add(journal_id)
-    for journal in journals:
-        if journal.id not in seen:
-            ordered.append(journal.id)
     with connect(db_path) as connection:
-        for position, journal_id in enumerate(ordered):
-            connection.execute(
-                "UPDATE journals SET sort_rank = ? WHERE id = ?",
-                (position, journal_id),
-            )
+        remaining = {journal.id: journal for journal in _ranked_journals(connection)}
+        ordered = []
+        for journal_id in journal_ids:
+            if journal_id in remaining:
+                ordered.append(remaining.pop(journal_id))
+        ordered.extend(remaining.values())
+        _save_ranks(connection, ordered)
 
 
 def move_journal(db_path: Path, journal_id: int, direction: int) -> None:
     if direction not in (-1, 1):
         return
-    journals = list_journals_by_rank(db_path)
-    index = next((i for i, journal in enumerate(journals) if journal.id == journal_id), None)
-    if index is None:
-        return
-    target = index + direction
-    if target < 0 or target >= len(journals):
-        return
     with connect(db_path) as connection:
-        for position, journal in enumerate(journals):
-            connection.execute(
-                "UPDATE journals SET sort_rank = ? WHERE id = ?",
-                (position, journal.id),
-            )
-        current = journals[index]
-        neighbor = journals[target]
-        connection.execute(
-            "UPDATE journals SET sort_rank = ? WHERE id = ?",
-            (target, current.id),
-        )
-        connection.execute(
-            "UPDATE journals SET sort_rank = ? WHERE id = ?",
-            (index, neighbor.id),
-        )
+        journals = _ranked_journals(connection)
+        index = next((i for i, journal in enumerate(journals) if journal.id == journal_id), None)
+        if index is None:
+            return
+        target = index + direction
+        if not 0 <= target < len(journals):
+            return
+        journals[index], journals[target] = journals[target], journals[index]
+        _save_ranks(connection, journals)
 
 
-def _latest_dates(db_path: Path) -> dict[int, str]:
-    with connect(db_path) as connection:
-        rows = connection.execute(
-            """
-            SELECT journal_id, MAX(published_date) AS latest
-            FROM papers
-            WHERE published_date IS NOT NULL
-            GROUP BY journal_id
-            """
-        ).fetchall()
+def _latest_dates(connection: sqlite3.Connection) -> dict[int, str]:
+    rows = connection.execute(
+        """
+        SELECT journal_id, MAX(published_date) AS latest
+        FROM papers
+        WHERE published_date IS NOT NULL
+        GROUP BY journal_id
+        """
+    )
     return {int(row["journal_id"]): str(row["latest"]) for row in rows}
 
 

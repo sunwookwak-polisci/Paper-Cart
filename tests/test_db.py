@@ -4,17 +4,33 @@ import pytest
 
 from paper_cart.crossref import PaperHit
 from paper_cart.db import (
+    connect,
     ensure_custom_order,
+    get_settings,
     init_db,
     list_journals,
     list_journals_by_rank,
     list_papers,
     move_journal,
     set_journal_order,
+    set_settings,
     set_status,
     subscribe_journal,
     upsert_papers,
 )
+
+
+def test_settings_batch_is_selective_and_rolls_back_on_failure(tmp_path):
+    db_path = tmp_path / "library.sqlite"
+    init_db(db_path)
+    set_settings(db_path, {"theme_mode": "dark", "theme_font": "sans", "other": "kept"})
+    assert get_settings(db_path, "theme_mode", "missing") == {"theme_mode": "dark"}
+
+    with pytest.raises(sqlite3.IntegrityError):
+        set_settings(db_path, {"theme_mode": "light", "theme_font": None})
+    assert get_settings(db_path, "theme_mode", "theme_font", "other") == {
+        "theme_mode": "dark", "theme_font": "sans", "other": "kept"
+    }
 
 
 def test_upsert_preserves_reading_status(tmp_path):
@@ -184,6 +200,26 @@ def test_custom_order_follows_latest_paper_then_moves(tmp_path):
         "Beta Journal",
         "Alpha Journal",
     ]
+
+
+def test_partial_reorder_skips_unknown_and_duplicate_ids_and_unchanged_ranks(tmp_path):
+    db_path = tmp_path / "library.sqlite"
+    init_db(db_path)
+    alpha, beta, gamma = [
+        subscribe_journal(db_path, title=title, issns=(issn,), publisher="")
+        for title, issn in [("Alpha", "1111-1111"), ("Beta", "2222-2222"), ("Gamma", "3333-3333")]
+    ]
+    ensure_custom_order(db_path)
+    with connect(db_path) as connection:
+        connection.execute("""
+            CREATE TRIGGER reject_redundant_rank BEFORE UPDATE OF sort_rank ON journals
+            WHEN OLD.sort_rank = NEW.sort_rank
+            BEGIN SELECT RAISE(ABORT, 'unchanged rank'); END
+        """)
+    set_journal_order(db_path, [beta, beta, 999])
+    assert [journal.id for journal in list_journals_by_rank(db_path)] == [beta, alpha, gamma]
+    move_journal(db_path, gamma, -1)
+    assert [journal.id for journal in list_journals_by_rank(db_path)] == [beta, gamma, alpha]
 
 
 def test_init_adds_sort_rank_to_existing_library(tmp_path):
