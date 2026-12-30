@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import uuid
+from collections import defaultdict
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -61,6 +62,7 @@ from paper_cart.db import (
     ensure_custom_order,
     get_journal,
     get_setting,
+    get_settings,
     init_db,
     list_cart,
     list_journals,
@@ -73,6 +75,7 @@ from paper_cart.db import (
     remove_cart_item,
     set_journal_order,
     set_setting,
+    set_settings,
     status_counts,
     subscribe_journal,
     unsubscribe_journal,
@@ -285,15 +288,16 @@ def create_app(
         query = q.strip()
         results = []
         error = _config_error(request)
-        known = _known_issns(request)
+        subscribed = list_journals(request.app.state.db_path, subscribed_only=True)
         cart = list_cart(request.app.state.db_path)
-        cart_issns = {issn for item in cart for issn in item.issns}
         if error is None and len(query) >= 2:
             try:
                 hits = request.app.state.search_journals(query, mailto=_mailto(request))
             except CrossrefError as exc:
                 error = str(exc)
             else:
+                known = {issn for journal in subscribed for issn in journal.issns}
+                cart_issns = {issn for item in cart for issn in item.issns}
                 results = [
                     {
                         "title": hit.title,
@@ -326,7 +330,7 @@ def create_app(
                     not result["subscribed"] and not result["in_cart"] for result in results
                 ),
                 cart=cart,
-                journals=list_journals(request.app.state.db_path, subscribed_only=True),
+                journals=subscribed,
                 max_issues=MAX_ISSUES,
                 export_job=_pending_export(request.app),
             ),
@@ -495,26 +499,29 @@ def create_app(
         journal_open: str = Form(""),
     ):
         db_path = request.app.state.db_path
+        changes = {}
         if group in {"0", "1"}:
-            set_setting(db_path, "group_by_journal", group)
+            changes["group_by_journal"] = group
         if group_sort in {"date", "alpha", "custom"}:
-            set_setting(db_path, "group_sort", group_sort)
+            changes["group_sort"] = group_sort
             if group_sort == "custom":
                 ensure_custom_order(db_path)
         if paper_order in {"newest", "oldest"} and list_status in VIEWS:
-            set_setting(db_path, f"paper_order_{list_status}", paper_order)
+            changes[f"paper_order_{list_status}"] = paper_order
         if order_open in {"0", "1"}:
-            set_setting(db_path, "order_open", order_open)
+            changes["order_open"] = order_open
         if abstracts in {"0", "1"}:
-            set_setting(db_path, "abstracts_open", abstracts)
+            changes["abstracts_open"] = abstracts
         if journals in {"fold", "open"}:
-            _save_journal_folds(db_path, journals == "fold", [])
+            changes["journal_folds"] = json.dumps({"all": journals == "fold", "flipped": []})
         if journal and journal_open in {"0", "1"}:
-            all_folded, flipped = _journal_folds(db_path)
+            value = changes.get("journal_folds") or get_setting(db_path, "journal_folds", "{}")
+            all_folded, flipped = _journal_folds(value)
             flipped = [title for title in flipped if title != journal]
             if (journal_open == "0") != all_folded:
                 flipped.append(journal)
-            _save_journal_folds(db_path, all_folded, flipped)
+            changes["journal_folds"] = json.dumps({"all": all_folded, "flipped": flipped})
+        set_settings(db_path, changes)
         return RedirectResponse(safe_next(next), status_code=303)
 
     @app.post("/journals/order")
@@ -750,10 +757,7 @@ def create_app(
     ):
         saved = _normalize_appearance(mode, light, dark, font)
         try:
-            set_setting(request.app.state.db_path, "theme_mode", saved["theme_mode"])
-            set_setting(request.app.state.db_path, "theme_light", saved["theme_light"])
-            set_setting(request.app.state.db_path, "theme_dark", saved["theme_dark"])
-            set_setting(request.app.state.db_path, "theme_font", saved["theme_font"])
+            set_settings(request.app.state.db_path, saved)
         except LibraryUnavailable as exc:
             raise HTTPException(status_code=404, detail="The library is not available.") from exc
         return Response(status_code=204)
@@ -956,21 +960,36 @@ templates.env.globals["history_buttons"] = history_buttons
 templates.env.globals["add_by_doi_form"] = add_by_doi_form
 
 
+_PAGE_SETTINGS = ("theme_mode", "theme_light", "theme_dark", "theme_font", "citation_style")
+
+
 def _papers(request: Request, status: str):
     heading, empty = VIEWS[status]
     db_path = request.app.state.db_path
     query = request.query_params.get("q", "").strip()
-    grouped = get_setting(db_path, "group_by_journal", "0") == "1"
-    group_sort = get_setting(db_path, "group_sort", "date")
+    settings = get_settings(
+        db_path,
+        *_PAGE_SETTINGS,
+        "group_by_journal",
+        "group_sort",
+        f"paper_order_{status}",
+        "order_open",
+        "abstracts_open",
+        "journal_folds",
+    )
+    grouped = settings.get("group_by_journal") == "1"
+    group_sort = settings.get("group_sort", "date")
     if group_sort not in {"date", "alpha", "custom"}:
         group_sort = "date"
     # Each list remembers its own order; newest first until changed.
-    paper_order = get_setting(db_path, f"paper_order_{status}", "newest")
+    paper_order = settings.get(f"paper_order_{status}", "newest")
     if paper_order not in {"newest", "oldest"}:
         paper_order = "newest"
     papers = list_papers(db_path, status, query=query, oldest_first=paper_order == "oldest")
-    style = _citation_style(db_path)
-    order_journals = list_journals_by_rank(db_path) if grouped else []
+    context = _page_context(request, settings=settings)
+    style = context["citation_style"]
+    order_journals = list_journals_by_rank(db_path) if grouped and group_sort == "custom" else []
+    groups = _order_groups(papers, group_sort, order_journals) if grouped else []
     refreshing = bool(request.app.state.refreshing)
     show_report = request.query_params.get("updated") == "1"
     if request.app.state.report_pending and not refreshing:
@@ -981,19 +1000,19 @@ def _papers(request: Request, status: str):
     response = templates.TemplateResponse(
         request,
         "papers.html",
-        _page_context(
-            request,
+        dict(
+            context,
             heading=heading,
             active=status,
             papers=papers,
-            groups=_order_groups(papers, group_sort, order_journals) if grouped else [],
-            folded_journals=_folded_titles(db_path, papers) if grouped else set(),
+            groups=groups,
+            folded_journals=_folded_titles(settings.get("journal_folds", "{}"), groups),
             grouped=grouped,
             group_sort=group_sort,
             paper_order=paper_order,
-            order_journals=order_journals if group_sort == "custom" else [],
-            order_open=get_setting(db_path, "order_open", "1") == "1",
-            abstracts_open=get_setting(db_path, "abstracts_open", "0") == "1",
+            order_journals=order_journals,
+            order_open=settings.get("order_open", "1") == "1",
+            abstracts_open=settings.get("abstracts_open") == "1",
             query=query,
             list_path=_list_path(request.url.path, query),
             empty=empty,
@@ -1138,15 +1157,7 @@ def _settings_view(
         active_library=active_library,
         import_name=import_name,
         citation_styles=CITATION_STYLES,
-        citation_style=_citation_style(request.app.state.db_path),
     )
-
-
-def _citation_style(db_path: Path) -> str:
-    try:
-        return normalize_style(get_setting(db_path, "citation_style", "apa"))
-    except LibraryUnavailable:
-        return "apa"
 
 
 _APPEARANCE_MODES = ("light", "dark", "system")
@@ -1172,35 +1183,37 @@ def _normalize_appearance(mode: str, light: str, dark: str, font: str) -> dict[s
         dark = "dracula"
     if font not in _APPEARANCE_FONTS:
         font = "serif"
-    theme_id = dark if mode == "dark" else light
     return {
         "theme_mode": mode,
         "theme_light": light,
         "theme_dark": dark,
         "theme_font": font,
-        "theme_id": theme_id,
     }
 
 
-def _appearance(db_path: Path) -> dict[str, str]:
-    try:
-        mode = get_setting(db_path, "theme_mode", "system")
-        light = get_setting(db_path, "theme_light", "alucard")
-        dark = get_setting(db_path, "theme_dark", "dracula")
-        font = get_setting(db_path, "theme_font", "serif")
-    except LibraryUnavailable:
-        mode, light, dark, font = "system", "alucard", "dracula", "serif"
-    return _normalize_appearance(mode, light, dark, font)
-
-
-def _page_context(request: Request, **extra):
+def _page_context(request: Request, *, settings: dict[str, str] | None = None, **extra):
+    if settings is None:
+        try:
+            settings = get_settings(request.app.state.db_path, *_PAGE_SETTINGS)
+        except LibraryUnavailable:
+            settings = {}
+    appearance = _normalize_appearance(
+        settings.get("theme_mode", "system"),
+        settings.get("theme_light", "alucard"),
+        settings.get("theme_dark", "dracula"),
+        settings.get("theme_font", "serif"),
+    )
     try:
         counts = status_counts(request.app.state.db_path)
     except LibraryUnavailable:
         counts = {status: 0 for status in STATUSES}
     # All counts every paper outside the trash.
     counts["all"] = sum(n for status, n in counts.items() if status != "removed")
+    theme = "theme_dark" if appearance["theme_mode"] == "dark" else "theme_light"
     context = {
+        **appearance,
+        "theme_id": appearance[theme],
+        "citation_style": normalize_style(settings.get("citation_style", "apa")),
         "counts": counts,
         "nav": NAV,
         "status_groups": STATUS_GROUPS,
@@ -1211,15 +1224,14 @@ def _page_context(request: Request, **extra):
         "can_quit": request.app.state.shutdown is not None,
         "newer_version": request.app.state.newer_version,
     }
-    context.update(_appearance(request.app.state.db_path))
     context.update(extra)
     return context
 
 
-def _journal_folds(db_path: Path) -> tuple[bool, list[str]]:
+def _journal_folds(value: str) -> tuple[bool, list[str]]:
     """(every journal folded by default, journals flipped from that default)."""
     try:
-        saved = json.loads(get_setting(db_path, "journal_folds", "{}"))
+        saved = json.loads(value)
     except ValueError:
         saved = {}
     if not isinstance(saved, dict):
@@ -1230,15 +1242,12 @@ def _journal_folds(db_path: Path) -> tuple[bool, list[str]]:
     return bool(saved.get("all")), [str(title) for title in flipped]
 
 
-def _save_journal_folds(db_path: Path, all_folded: bool, flipped: list[str]) -> None:
-    set_setting(db_path, "journal_folds", json.dumps({"all": all_folded, "flipped": flipped}))
-
-
-def _folded_titles(db_path: Path, papers: list[Paper]) -> set[str]:
-    all_folded, flipped = _journal_folds(db_path)
-    titles = {paper.journal_title for paper in papers}
+def _folded_titles(value: str, groups: list[tuple[str, list[Paper]]]) -> set[str]:
+    if not groups:
+        return set()
+    all_folded, flipped = _journal_folds(value)
     flipped_set = set(flipped)
-    return {title for title in titles if (title in flipped_set) != all_folded}
+    return {title for title, _ in groups if (title in flipped_set) != all_folded}
 
 
 def _order_groups(
@@ -1246,40 +1255,27 @@ def _order_groups(
     group_sort: str,
     journals: list[Journal],
 ) -> list[tuple[str, list[Paper]]]:
-    grouped: dict[str, list[Paper]] = {}
-    order: list[str] = []
+    grouped: dict[str, list[Paper]] = defaultdict(list)
     for paper in papers:
-        if paper.journal_title not in grouped:
-            grouped[paper.journal_title] = []
-            order.append(paper.journal_title)
         grouped[paper.journal_title].append(paper)
 
-    def latest(title: str) -> str | None:
-        dates = [paper.published_date for paper in grouped[title] if paper.published_date]
-        return max(dates) if dates else None
+    def latest(title: str) -> str:
+        return max(paper.published_date or "" for paper in grouped[title])
 
-    def by_date(titles: list[str]) -> list[str]:
-        titled = sorted(titles, key=lambda title: title.casefold())
-        dated = [title for title in titled if latest(title)]
-        undated = [title for title in titled if not latest(title)]
-        dated.sort(key=lambda title: latest(title) or "", reverse=True)
-        return dated + undated
-
-    if group_sort == "alpha":
-        order.sort(key=lambda title: title.casefold())
-    elif group_sort == "custom":
-        rank_by_title: dict[str, int | None] = {}
+    # Stable sorts keep alphabetical ties. An empty date sorts after all dated groups.
+    order = sorted(grouped, key=str.casefold)
+    if group_sort == "custom":
+        rank_by_title = {}
         for journal in journals:
-            if journal.title not in rank_by_title or (
-                rank_by_title[journal.title] is None and journal.sort_rank is not None
-            ):
-                rank_by_title[journal.title] = journal.sort_rank
-        ranked = [title for title in order if rank_by_title.get(title) is not None]
-        unranked = [title for title in order if rank_by_title.get(title) is None]
-        ranked.sort(key=lambda title: (rank_by_title[title], title.casefold()))
-        order = ranked + by_date(unranked)
-    else:
-        order = by_date(order)
+            if journal.sort_rank is not None:
+                rank_by_title.setdefault(journal.title, journal.sort_rank)
+        ranked = [title for title in order if title in rank_by_title]
+        unranked = [title for title in order if title not in rank_by_title]
+        ranked.sort(key=rank_by_title.__getitem__)
+        unranked.sort(key=latest, reverse=True)
+        order = ranked + unranked
+    elif group_sort != "alpha":
+        order.sort(key=latest, reverse=True)
     return [(title, grouped[title]) for title in order]
 
 
@@ -1384,11 +1380,6 @@ _NOTICE = {
     "export_empty": "No recent issues were found for those journals.",
     "export_config": "Fix the local config, then try the export again.",
 }
-
-
-def _known_issns(request: Request) -> set[str]:
-    journals = list_journals(request.app.state.db_path, subscribed_only=True)
-    return {issn for journal in journals for issn in journal.issns}
 
 
 def _mailto(request: Request) -> str | None:

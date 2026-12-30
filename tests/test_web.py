@@ -564,6 +564,40 @@ def test_paper_list_search_and_group_order(tmp_path):
     assert 'id="journal-order-panel" open' in client.get("/").text
 
 
+def test_grouped_list_batches_preferences_and_sorts_ties_and_undated_journals(tmp_path):
+    from unittest.mock import patch
+
+    from fastapi.testclient import TestClient
+
+    from paper_cart import db
+
+    app = create_app(tmp_path, search=_search, fetch=_fetch)
+    path = app.state.db_path
+    journals = [
+        ("Alpha", None),
+        ("Beta", "2026-04-01"),
+        ("Gamma", "2026-04-01"),
+        ("Delta", "2026-05-01"),
+    ]
+    for i, (title, date) in enumerate(journals, start=1):
+        journal = subscribe_journal(path, title=title, issns=(f"1234-000{i}",), publisher="")
+        hit = _hit(f"10.1000/{i}", f"Paper {5 - i}", date, "Ada", "")
+        upsert_papers(path, journal, title, [hit])
+
+    client = TestClient(app, base_url="http://127.0.0.1")
+    client.post(
+        "/view",
+        data={"group": "1", "group_sort": "date", "journals": "fold", "journal": "Beta", "journal_open": "1"},
+        follow_redirects=False,
+    )
+    with patch.object(db, "connect", wraps=db.connect) as opens:
+        page = client.get("/")
+    assert page.status_code == 200
+    assert opens.call_count <= 3  # Preferences, papers and navigation counts. No custom ranks.
+    assert [title for title, _ in page.context["groups"]] == ["Delta", "Beta", "Gamma", "Alpha"]
+    assert page.context["folded_journals"] == {"Alpha", "Gamma", "Delta"}
+
+
 def test_expand_abstracts_toggle_is_remembered(tmp_path):
     from fastapi.testclient import TestClient
 
@@ -1045,7 +1079,7 @@ def test_export_job_reports_empty_and_failed_runs(tmp_path):
 def _hit(
     doi: str,
     title: str,
-    published: str,
+    published: str | None,
     authors: str,
     abstract: str,
     volume: str | None = None,
