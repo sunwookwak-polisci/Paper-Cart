@@ -137,7 +137,7 @@
       </div>
       {% if active in counts %}
       <div class="library-lists" role="group" aria-label="Paper lists">
-        {% for group in (nav[:3], nav[3:]) %}
+        {% for group in (nav[:2], nav[2:4], nav[4:]) %}
         <div class="library-list-group">
           {% for key, href, label in group %}
           {% if key == "removed" %}

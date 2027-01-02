@@ -486,7 +486,7 @@ nav[aria-label="Library"] {
 }
 @media (max-width: 30rem) {
   .library-lists { column-gap: 0.25rem; }
-  .library-lists a { padding-inline: 0.32rem; }
+  .library-lists a { gap: 0.2rem; padding-inline: 0.2rem; }
 }
 
 .trash-icon {
@@ -1001,7 +1001,29 @@ button.arrow-button:disabled {
   align-items: baseline;
 }
 
-.card-head h3 { margin-top: 0; font-size: 1rem; }
+.card-head h3 { margin-top: 0; font-size: 1rem; overflow-wrap: anywhere; }
+
+.star-form {
+  flex: none;
+  align-self: flex-start;
+  margin: -0.35rem -0.35rem -0.35rem auto;
+}
+
+.star-button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  fill: none;
+}
+
+.star-button svg { width: 1.25rem; height: 1.25rem; }
+.star-button:hover { background: var(--paper); color: var(--accent); }
+.star-button[aria-pressed="true"] { color: var(--accent); fill: currentColor; }
+
 .card .authors, .card .meta { font-size: 0.875rem; }
 .card .abstract, .card .abstract summary { font-size: 0.9375rem; }
 

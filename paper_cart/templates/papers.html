@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "icons.html" import arrow_down, arrow_up, grip, trash %}
+{% from "icons.html" import arrow_down, arrow_up, grip, star, trash %}
 {% block head %}
 {% if refreshing %}
 <noscript><meta http-equiv="refresh" content="4"></noscript>
@@ -121,15 +121,22 @@
   {%- endfor %}
 {% endmacro %}
 {% macro paper_card(paper, show_journal, list_path, status_groups, active, abstracts_open) %}
-{%- set current = paper.status if active == "all" else active %}
+{%- set current = paper.status %}
 <article class="card" data-doi="{{ paper.doi }}">
   <div class="card-head">
     <input type="checkbox" class="bulk-pick" form="bulk-form" name="doi" value="{{ paper.doi }}" autocomplete="off" data-bulk-pick aria-label="Select {{ paper.title }}">
     <h3><a href="{{ paper.url }}" target="_blank" rel="noopener noreferrer">{{ paper.title }}</a></h3>
+    <form class="star-form" method="post" action="/papers/star">
+      <input type="hidden" name="doi" value="{{ paper.doi }}">
+      <input type="hidden" name="next" value="{{ list_path }}">
+      <button class="star-button" type="submit" name="starred" value="{{ '0' if paper.starred else '1' }}"
+        aria-label="Star {{ paper.title }}" aria-pressed="{{ 'true' if paper.starred else 'false' }}"
+        title="{{ 'Unstar' if paper.starred else 'Star' }}">{{ star() }}</button>
+    </form>
   </div>
   {% if paper.authors %}<p class="authors">{{ paper.authors }}</p>{% endif %}
   <p class="meta">
-    {% if active == "all" %}<span class="status-tag" data-status-tag="{{ paper.status }}">{{ status_labels[paper.status] }}</span> {% endif %}
+    {% if active in ("all", "starred") %}<span class="status-tag" data-status-tag="{{ paper.status }}">{{ status_labels[paper.status] }}</span> {% endif %}
     {% if show_journal %}{{ paper.journal_title }} · {% endif %}
     {% if paper.published_date %}{{ paper.published_date }} · {% endif %}
     <a href="{{ paper.url }}" target="_blank" rel="noopener noreferrer">{{ paper.doi }}</a>

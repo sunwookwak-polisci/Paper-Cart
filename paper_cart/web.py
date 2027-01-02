@@ -50,7 +50,6 @@ from paper_cart.export import (
     format_abstract_export,
 )
 from paper_cart.db import (
-    ALL_PAPERS,
     STATUSES,
     Journal,
     LibraryUnavailable,
@@ -65,6 +64,7 @@ from paper_cart.db import (
     get_settings,
     init_db,
     list_cart,
+    list_counts,
     list_journals,
     list_journals_by_rank,
     list_papers,
@@ -76,7 +76,7 @@ from paper_cart.db import (
     set_journal_order,
     set_setting,
     set_settings,
-    status_counts,
+    set_starred,
     subscribe_journal,
     unsubscribe_journal,
 )
@@ -121,6 +121,7 @@ templates.env.globals["stylesheet_revision"] = stylesheet_revision
 VIEWS = {
     "new": ("New", "Nothing new. Subscribe to a journal, then update to fetch recent papers."),
     "reading": ("In Progress", "Nothing in progress."),
+    "starred": ("Starred", "No starred papers yet. Click the star at the top right of a paper to add it here."),
     "read_later": ("To Read", "Nothing saved for later."),
     "done": ("Done", "Nothing finished yet."),
     "dismissed": ("Dismissed", "Nothing dismissed."),
@@ -141,6 +142,7 @@ NAV = (
     ("new", "/", "New"),
     ("read_later", "/later", "To Read"),
     ("reading", "/reading", "In Progress"),
+    ("starred", "/starred", "Starred"),
     ("done", "/done", "Done"),
     ("dismissed", "/dismissed", "Dismissed"),
     ("all", "/all", "All"),
@@ -226,6 +228,10 @@ def create_app(
     @app.get("/reading")
     def reading(request: Request):
         return _papers(request, "reading")
+
+    @app.get("/starred")
+    def starred(request: Request):
+        return _papers(request, "starred")
 
     @app.get("/later")
     def later(request: Request):
@@ -538,6 +544,21 @@ def create_app(
             set_journal_order(db_path, ranked)
         elif _small_number(journal_id) and direction in {"up", "down"}:
             move_journal(db_path, int(journal_id), -1 if direction == "up" else 1)
+        return RedirectResponse(safe_next(next), status_code=303)
+
+    @app.post("/papers/star")
+    def update_star(
+        request: Request,
+        doi: str = Form(...),
+        starred: Literal["0", "1"] = Form(...),
+        next: str = Form("/"),
+        inline: bool = Form(False),
+    ):
+        count = set_starred(request.app.state.db_path, doi.strip(), starred == "1")
+        if count is None:
+            raise HTTPException(status_code=404, detail="Paper not found.")
+        if inline:
+            return {"count": count}
         return RedirectResponse(safe_next(next), status_code=303)
 
     @app.post("/papers/status")
@@ -893,7 +914,7 @@ def _move_papers(
     """
     if status not in STATUSES:
         raise HTTPException(status_code=400, detail="Unknown status.")
-    if source and source not in STATUSES and source != ALL_PAPERS:
+    if source and source not in VIEWS:
         raise HTTPException(status_code=400, detail="Unknown list.")
     db_path = request.app.state.db_path
     try:
@@ -1204,11 +1225,9 @@ def _page_context(request: Request, *, settings: dict[str, str] | None = None, *
         settings.get("theme_font", "serif"),
     )
     try:
-        counts = status_counts(request.app.state.db_path)
+        counts = list_counts(request.app.state.db_path)
     except LibraryUnavailable:
-        counts = {status: 0 for status in STATUSES}
-    # All counts every paper outside the trash.
-    counts["all"] = sum(n for status, n in counts.items() if status != "removed")
+        counts = dict.fromkeys(VIEWS, 0)
     theme = "theme_dark" if appearance["theme_mode"] == "dark" else "theme_light"
     context = {
         **appearance,

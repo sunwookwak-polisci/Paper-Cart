@@ -14,6 +14,7 @@ from paper_cart.db import (
     move_journal,
     set_journal_order,
     set_settings,
+    set_starred,
     set_status,
     subscribe_journal,
     upsert_papers,
@@ -53,6 +54,33 @@ def test_upsert_preserves_reading_status(tmp_path):
     assert reading[0].title == "A real paper, revised"
     assert reading[0].status == "reading"
     assert list_papers(db_path, "new") == []
+
+
+def test_star_migration_and_refresh_preserve_progress(tmp_path):
+    path = tmp_path / "library.sqlite"
+    init_db(path)
+    journal = subscribe_journal(path, title="Example", issns=("1234-5678",), publisher="")
+    paper = _paper("Original")
+    upsert_papers(path, journal, "Example", [paper])
+    set_status(path, paper.doi, "reading")
+    with connect(path) as connection:
+        connection.execute("DROP INDEX papers_starred")
+        connection.execute("ALTER TABLE papers DROP COLUMN starred")
+        connection.execute("UPDATE papers SET status_updated_at = '2026-01-01'")
+        before = dict(connection.execute("SELECT * FROM papers").fetchone())
+
+    init_db(path)
+    assert list_papers(path, "reading")[0].starred is False
+    assert set_starred(path, paper.doi, True) == 1
+    with connect(path) as connection:
+        assert dict(connection.execute("SELECT * FROM papers").fetchone()) == {**before, "starred": 1}
+    upsert_papers(path, journal, "Example", [_paper("Revised")])
+    init_db(path)
+    revised, = list_papers(path, "starred")
+    assert (revised.title, revised.status, revised.starred) == ("Revised", "reading", True)
+    assert set_starred(path, paper.doi, False) == 0
+    assert list_papers(path, "starred") == []
+    assert list_papers(path, "reading")[0].starred is False
 
 
 def test_remove_only_from_dismissed(tmp_path):

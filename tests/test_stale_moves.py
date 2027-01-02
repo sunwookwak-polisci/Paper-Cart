@@ -209,6 +209,28 @@ def test_all_tab_moves_check_each_paper_and_skip_the_trash(tmp_path):
     assert _dois(app, "removed") == ["10.1000/p1"]
 
 
+def test_bulk_from_starred_skips_papers_unstarred_or_removed_since(tmp_path):
+    app, client = _app(tmp_path)
+    dois = _dois(app, "new")
+    for doi in dois:
+        client.post("/papers/star", data={"doi": doi, "starred": "1", "inline": "1"})
+    client.post("/papers/star", data={"doi": dois[0], "starred": "0"})
+    client.post("/papers/status", data={"doi": dois[1], "status": "dismissed"})
+    client.post("/papers/status", data={"doi": dois[1], "status": "removed"})
+    page = client.post(
+        "/papers/status/bulk",
+        data={"status": "done", "from": "starred", "doi": dois, "next": "/starred"},
+    )
+    assert page.url.query == b"moved_elsewhere=2"
+    assert _dois(app, "new") == [dois[0]]
+    assert _dois(app, "removed") == [dois[1]]
+    assert _dois(app, "done") == _dois(app, "starred") == [dois[2]]
+    assert page.context["counts"]["starred"] == 1
+    assert page.context["counts"]["all"] == 2
+    client.post("/papers/status", data={"doi": dois[1], "status": "reading"})
+    assert _dois(app, "starred") == dois[1:]
+
+
 def test_a_hand_typed_moved_elsewhere_count_is_ignored(tmp_path):
     _, client = _app(tmp_path)
     for value in ("\u00b2", "9" * 5000, "-1", "abc"):
