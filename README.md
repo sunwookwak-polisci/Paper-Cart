@@ -1,6 +1,6 @@
 # Paper Cart
 
-**Paper Cart follows the academic journals you choose and keeps a private reading list of their new articles on your own computer.**
+**Follow academic journals, save articles, and track what you read.** Paper Cart runs in your browser and stores your library on your computer. You don't need an account.
 
 ![Paper Cart showing a list of new journal articles](docs/images/screenshot-papers.png)
 
@@ -20,14 +20,13 @@
 
 ## What it does
 
-- **Follows the journals you pick.** Search for a journal by name and subscribe. New articles arrive from [Crossref](https://www.crossref.org), the open registry of scholarly articles.
-- **Keeps a reading list.** Mark each article as To Read, In Progress, Done, or Dismiss it. Undo a move if you change your mind.
-- **Stays private.** Your reading list is saved in a file on your computer. There is no account, no sign-up, and no cloud service.
-- **Helps you find things.** Search your lists by keyword, group articles by journal, and file many articles at once.
-- **Copies citations and DOIs.** Copy an article's citation in APA or Chicago style, or copy a batch of DOIs to paste into Zotero.
-- **Shows your reading habits.** Insights charts the papers you sorted, started, and finished each day, and counts your streaks.
-- **Exports abstracts.** Download the titles, authors, DOIs, and abstracts from recent issues as one Markdown file.
-- **Looks the way you like.** Light, dark, or match your Mac, with eight color themes and IBM Plex Serif by default or IBM Plex Sans.
+- **Find new papers.** Follow journals to see recent articles from [Crossref](https://www.crossref.org), or add an individual article by DOI.
+- **Organize your reading.** Move articles between lists, star papers you want to revisit, and undo moves.
+- **Browse your library.** Search by keyword, group papers by journal, and select several articles to move at once.
+- **Copy references.** Copy an APA or Chicago citation, or a batch of DOIs to paste into Zotero.
+- **Track your progress.** See which papers you saved, started, and finished each day, along with your reading streaks.
+- **Export abstracts.** Download a Markdown file covering recent issues of one or more journals.
+- **Customize the view.** Open **Theme** to choose from eight color themes and two fonts, IBM Plex Serif and IBM Plex Sans. Switch between light and dark modes or follow your system settings.
 
 <table>
   <tr>
@@ -62,21 +61,21 @@
   </tr>
 </table>
 
-**Already installed?** Run `paper-cart` in terminal. Paper Cart opens in your browser at [http://127.0.0.1:8000](http://127.0.0.1:8000). If that address is taken, use the one Terminal prints. If Paper Cart is already running, the same command opens the page that's already there. Leave the Terminal window that started it open. Click **Quit** at the top of the page, or press **Control + C** in Terminal, to stop it.
+**Already installed?** Run `paper-cart` in Terminal to open your library. Keep that window open while you read. Click **Quit** in Paper Cart when you're done.
 
 ## Install on a Mac
 
-These steps are for a Mac with Apple silicon or an Intel chip. On Linux, see [For developers](#for-developers). Windows isn't supported yet.
-
-Paper Cart is installed with [Homebrew](https://brew.sh). Run `brew --version` in terminal to check. If that does not print a version, install Homebrew from [brew.sh](https://brew.sh) first.
+These instructions work on Apple silicon and Intel Macs. For Linux, see [Install with uv](#install-with-uv). Windows isn't supported yet.
 
 ### Install Paper Cart
+
+Open Terminal and run `brew --version`. If you don't see a version number, [install Homebrew](https://brew.sh) first.
+
+Run this command to install Paper Cart and its dependencies from the project's [Homebrew tap](https://github.com/sunwookwak-polisci/homebrew-paper-cart).
 
 ```bash
 brew install sunwookwak-polisci/paper-cart/paper-cart
 ```
-
-Homebrew downloads Paper Cart and everything it needs. When it's done, it prints a short note that says where your library is kept.
 
 ### Start Paper Cart
 
@@ -84,185 +83,199 @@ Homebrew downloads Paper Cart and everything it needs. When it's done, it prints
 paper-cart
 ```
 
-Paper Cart opens in your web browser. If the browser doesn't open by itself, go to **[http://127.0.0.1:8000](http://127.0.0.1:8000)**. This address points to your own computer, so only you can see the page.
+Paper Cart opens in your browser. If it doesn't, open the address printed in Terminal. The usual address is [http://127.0.0.1:8000](http://127.0.0.1:8000). Paper Cart picks another port if that one is busy.
 
-Leave the Terminal window open while you use Paper Cart. Terminal prints the address and where your library is saved. If another program is already using that address, Paper Cart picks the next free one and prints it. If Paper Cart is already running, `paper-cart` opens the page that's already there.
+Keep the Terminal window open. If you close the browser tab, run `paper-cart` again to reopen it.
 
 ### Stop Paper Cart
 
-Click **Quit** at the top of the Paper Cart page. You can also press **Control + C** in Terminal. Your library is saved either way.
-
-Paper Cart tabs you left open say that it has stopped, so you know you can close them.
-
-Next time, run `paper-cart`.
+Click **Quit** at the top of the page or press **Control + C** in Terminal. Paper Cart saves changes as you go. Closing the browser tab leaves the app running.
 
 ## Using Paper Cart
 
 ### Follow your first journals
 
-1. Click **Journals** at the top of the page.
-2. Type a journal name, such as *Nature*, and click **Search**.
-3. Tick the journals you want and click **Add to cart**.
-4. Click **Subscribe**.
+1. Open **Journals**.
+2. Enter a journal name, such as *Nature*, and click **Search**.
+3. Select the journals you want and click **Add to cart**. You can repeat the search to add more journals.
+4. Click **Subscribe** to follow every journal in the cart.
 
-Paper Cart starts loading articles from the last 90 days. They show up under **New** when loading finishes, and you can keep using Paper Cart in the meantime.
+The first check for each journal looks back 90 days. You can keep using the app while it fetches articles. Open **Papers → New** to see the results.
 
-Paper Cart checks for new articles each time it starts. Click **Update** at the top right of the page to check again at any time.
+Paper Cart checks your subscriptions each time it starts. Click **Update** to check again. To stop following a journal, click **Unsubscribe** under **Journals**. Articles already in your library stay there.
+
+### Add a paper by DOI
+
+You can add an older article or one from a journal you don't follow. On any paper list, open **Add a paper by DOI**, paste the DOI or a `doi.org` link, and choose **New**, **To Read**, **In Progress**, or **Done**.
+
+Paper Cart looks up the article in Crossref without subscribing you to the journal. If the article is already in your library, Paper Cart moves it to the list you chose. Click **Show it** to find the article in that list.
 
 ### Keep track of what you read
 
-Each article has one status. Choosing a status is how you bookmark it.
+Use the buttons on an article card to change its reading status.
 
 | Status | What it means |
 | --- | --- |
-| **New** | Just arrived |
+| **New** | Newly added or moved back for review |
 | **To Read** | Saved for later |
 | **In Progress** | Currently reading |
 | **Done** | Finished |
-| **Dismissed** | Hidden from New and never brought back as new |
-| **Removed** | Out of every other list. Remove an article from the Dismissed list with its trash icon. |
+| **Dismissed** | Set aside with **Dismiss** |
+| **Removed** | In the trash, where you can still restore it |
 
-The **All** tab lists every article except removed ones, with a label showing each article's status. You can change an article's status from there too.
+Click the **star** at the top right of a card to add the article to **Starred**, next to **In Progress**. Click again to unstar it. Stars are independent of reading status, so a paper stays starred as you move it from **To Read** to **Done**.
 
-Changed your mind? Click **Undo** at the top of the page, or press ⌘Z, to put the last move back. A move of many articles at once is undone in one step. **Redo** (⇧⌘Z) moves it again. Paper Cart remembers your moves until you quit it.
+**All** shows every article outside the trash. **Starred** narrows that list to your picks. Both tabs let you see and change each article's status.
 
-### Reading insights
+To remove an article, click **Dismiss**, then open **Dismissed** and click the card's trash icon. To restore it, open the trash at the end of the navigation bar and choose a status. A restored article keeps its star.
 
-**Insights** shows how much you have been reading. Choose **Sorted**, **Started**, or **Finished** to count the papers you put in To Read, moved to In Progress, or marked Done.
-
-- The graph has one square for each day. A darker square means more papers. It opens on the last 365 days. Type a year and click **Show**, or click **All time**, to see another period.
-- Hover over a square to see its count. Click it to list that day's papers. With the keyboard, move between squares with the arrow keys and press Return.
-- A streak is a run of days in a row with at least one paper. A streak that ran through yesterday still counts as current today.
-- Each paper counts once, on the day it first reached that list. A paper moved straight to Done counts as finished but not as started. Undo takes the count back.
-- The download links save the listed papers, or the daily or monthly totals, as CSV files that open in Excel, R, and Python.
-
-Days follow your computer's calendar. If you used Paper Cart before version 0.1.8, some of your earlier activity may be missing, because older versions saved only each paper's latest move.
+**Undo** (⌘Z) reverses the last status change. **Redo** (⇧⌘Z) reapplies it. A batch move counts as one step. Paper Cart remembers up to 100 moves while the same library is open.
 
 ### Find articles
 
-- Each list has a **Keywords** box. Every word you type must appear in the title, authors, abstract, journal name, or DOI.
-- Tick the box beside articles, or **Select all shown**, to move many at once. Combined with a keyword search, this files or dismisses a whole batch in one step.
-- **Copy DOIs** puts those selected articles on the clipboard, one DOI per line, ready to paste into Zotero's Add by identifier.
-- **Copy citation** beside an article's DOI copies its reference in APA 7th or Chicago author-date 17th. Choose the style under **Citation style** in Settings. Pasted into Word or Google Docs, the journal name keeps its italics. Titles are copied as the journal printed them, so check the capitalization your style asks for.
+- **Search.** Enter keywords in the current list, or open **All** to search across statuses. Each word must appear somewhere in the title, authors, abstract, journal name, or DOI.
+- **Sort.** Articles appear newest first by default. Choose **Oldest first** to reverse the order. Each list remembers your choice.
+- **Group by journal.** Choose **Date** to put the journal with the newest article first, or **Alphabetical** to sort by name. With **Custom**, drag a journal by its handle or use the arrows to move it.
+- **Fold journals.** Click a journal name to hide or show its papers. **Fold all** and **Expand all** apply to every group. Paper Cart remembers which journals you folded.
+- **Read abstracts.** Click **Abstract** on one card or **Expand abstracts** for the whole list. Click the article title or DOI to open the publisher's page.
+
+### Select articles and copy citations
+
+- **Move several articles.** Check the boxes beside their titles, then choose a status above the list. **Select all shown** selects the current search results and skips folded journals.
+- **Copy DOIs.** Select articles and click **Copy DOIs**. Paste the list, one DOI per line, into Zotero's **Add by Identifier**.
+- **Copy a citation.** Click **Copy citation** beside an article's DOI. Choose **APA 7th** or **Chicago author-date 17th** under **Settings → Citation style**. Rich-text pastes can preserve italics. Check capitalization and any missing details against the published article.
 
   <img src="docs/images/screenshot-citation.png" width="680" alt="Two selected articles, with Copy DOIs above the list and Copy citation beside each DOI">
 
-- Click **Abstract** under an article to open its abstract, or turn on **Expand abstracts** to open them all.
-- Articles are listed newest first. Turn on **Group by journal** to group them, then order the groups by **Date**, **Alphabetical**, or **Custom**. With Custom, drag a journal by its handle, or use the arrows, to set your own order.
-- In a grouped list, click a journal's name to fold its articles away, or use **Fold all** and **Expand all**. Paper Cart remembers which journals you folded.
+### Reading insights
+
+Open **Insights** to see your reading activity by day. Choose **Sorted** for papers you put in **To Read**, **Started** for **In Progress**, or **Finished** for **Done**.
+
+Each paper counts once per activity, on the first day it reached that status. For example, a new paper you move straight to **Done** counts only as finished. Undoing that move reverses the count.
+
+- **Explore a day.** Hover over a square for the count or click it to see the papers. You can also use the arrow keys and press **Return**.
+- **Change the date range.** The graph opens on the last 365 days. Enter a year and click **Show**, or choose **All time**.
+- **Check your streak.** A streak counts consecutive days with at least one paper for the selected activity across your library. A streak through yesterday stays current today.
+- **Download data.** The CSV links let you save the list of papers, daily totals, or monthly totals.
+
+Dates follow your computer's local calendar. Older libraries may have gaps because earlier versions only recorded the most recent status change.
 
 ### Export abstracts
 
-On the **Journals** page, choose one or more journals and how many recent issues to include. Paper Cart downloads a Markdown file with the titles, authors, DOIs, and abstracts. It can include articles older than the ones under New, and it doesn't change any reading status. Some publishers don't share abstracts. Those articles are still listed with their DOI.
+In **Journals**, scroll to **Export abstracts**, select the journals you want, and enter the number of recent issues per journal (1–30). Click **Export abstracts** to download a Markdown file with titles, authors, DOIs, and available abstracts.
 
-A large export can take a while. A progress bar under the button shows how far along it is, and **Cancel** stops it. You can leave the page while it runs; come back to Journals and the file downloads when it's ready.
+The export uses Crossref directly, so it can include older articles and leaves your library unchanged. Articles without abstracts still appear in the file.
+
+For a large export, follow the progress bar or click **Cancel**. You can browse other pages while it runs. Return to **Journals** to get the download.
 
 <img src="docs/images/screenshot-export.png" width="680" alt="Export abstracts with a progress bar and a Cancel button">
 
 ## Update Paper Cart
 
-Paper Cart checks for a new version each time it starts. When one is out, it shows a notice at the top of the page. To update, quit Paper Cart, then run this in Terminal:
+The **Update** button fetches articles. If you installed Paper Cart with Homebrew, the app also checks for new versions at startup. To upgrade, quit Paper Cart and run these commands in Terminal.
 
 ```bash
+brew update
 brew upgrade paper-cart
+paper-cart
 ```
 
-Then run `paper-cart` again. Your library is not touched.
+Upgrading preserves your library. If you installed with uv, follow the [uv instructions](#install-with-uv).
 
 ## Uninstall
+
+Quit Paper Cart, then run this command in Terminal.
 
 ```bash
 brew uninstall paper-cart
 ```
 
-You can also remove the Paper Cart source from Homebrew with `brew untap sunwookwak-polisci/paper-cart`.
+To remove the Homebrew tap as well, run `brew untap sunwookwak-polisci/paper-cart`.
 
-Uninstalling leaves your library in place, so you can reinstall later and pick up where you left off. To delete your library too, open its folder as described below and move the **Paper Cart** folder to the Trash.
+Uninstalling leaves your library in place for a future reinstall. If you also want to delete your data, check the [library folder](#where-your-library-lives) first. It may contain several libraries. Back up anything you want to keep before moving files to the Trash.
 
 ## Where your library lives
 
-On a Mac, your library is kept in this folder.
+Open **Settings** to see the **Current folder** and the library file marked **In use**. Terminal also prints both at startup. The default library file is `library.sqlite`.
+
+To open the default folder on a Mac, press **Shift + ⌘ + G** in Finder, paste this path, and press **Return**.
 
 ```text
 ~/Library/Application Support/Paper Cart
 ```
 
-To open it in Finder, choose **Go → Go to Folder…** (or press **Shift + ⌘ + G**), paste the path above, and press **Return**. Terminal also prints the folder each time Paper Cart starts.
-
-Upgrading, reinstalling, or uninstalling Paper Cart leaves this folder alone.
-
 ### Settings
 
-- **Use a different folder.** Settings can save another folder for your library. Paper Cart uses it the next time it starts. Your previous library stays where it is, and a folder without a library starts empty.
-- **Keep more than one library.** One folder can hold several library files. Settings lists them and lets you choose which one is in use, rename one, export the one in use, or import a library file. Switching, renaming, and importing take effect right away.
-- **Import safely.** Importing a file with the same name as an existing one asks you to confirm first, and the existing file is kept until the upload checks out as a valid library.
-- **Choose a citation style.** Settings is also where you pick APA 7th or Chicago author-date 17th for **Copy citation**.
+- **Back up your library.** Under **Export**, click **Download** to save a copy of the active SQLite file.
+- **Import a library.** Choose a `.sqlite` file, check **Add or replace this library file**, and click **Import**. An import replaces any library with the same name, even the one in use. Enter a new **File name** to keep both copies.
+- **Switch libraries.** To open a different library, including one you just added, click **Use** beside its name under **Library files**. **Use** and **Rename** take effect immediately.
+- **Change folders.** Enter the full path under **Library folder**, click **Save**, then quit and restart Paper Cart. Your existing files stay in their original folder. Choosing an empty folder starts a new library.
 
 ### Optional contact email for Crossref
 
-Crossref offers faster, more reliable service to people who include a contact email with their requests. To do that, create a file named `config.toml` in your library folder with your `contact_email`. [`config.example.toml`](config.example.toml) shows the format. The address is sent only to Crossref.
+To use [Crossref's polite access option](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/), save a copy of [`config.example.toml`](config.example.toml) as `config.toml` in your library folder and fill in `contact_email`. Paper Cart includes that address in requests to Crossref. Leave it blank to use public access.
 
 ## How Paper Cart finds new articles
 
-Paper Cart asks the free [Crossref API](https://api.crossref.org) for recent articles from each journal you follow. It's the same source [Paper Picnic](https://paper-picnic.com/about) uses. Journal RSS feeds are not used in this version.
+Paper Cart sends journal searches, journal identifiers, and DOI lookups to [Crossref](https://api.crossref.org). Searches within your library, reading statuses, and stars stay on your computer.
 
-- The first check for a new journal looks back 90 days. Later checks start a week before that journal's last check, so papers published since then, and papers Crossref lists late, still show up.
-- Each article is stored once, by its DOI. Later updates refresh its details and leave your reading status alone.
-- Nothing is skipped because of its title. Editorials, corrections, and similar notices show up too, so a real article is never missed. Dismiss the ones you don't need.
-- Abstracts appear when the publisher shares them with Crossref. The DOI link is always there.
+- For each journal, Paper Cart checks both publication dates and the dates Crossref created its records. An older article can appear under **New** if Crossref added it recently.
+- The first check looks back 90 days. Later checks start seven days before the last successful check to help catch late entries.
+- Paper Cart stores each DOI once. When it sees the same DOI again, it updates the article details and preserves your reading status and star.
+- Coverage depends on the records publishers supply. Editorials and corrections can appear if Crossref lists them as journal articles. Abstracts appear when available.
 
 ## For developers
 
 ### Install with uv
 
-The install steps above use Homebrew, which is Mac only. On Linux, install Paper Cart from source with [uv](https://docs.astral.sh/uv/). Windows isn't supported yet.
-
-Before you start, know two things:
-
-- **You need Git.** uv downloads the source with Git. Run `git --version` to check. If it isn't installed, install it with your system's package manager first. Without Git the install stops with "Git executable not found".
-- **You get the newest code, not the latest release.** This installs whatever is on the main branch right now, which can include changes that haven't been released yet. Homebrew on a Mac installs only released versions.
+On Linux or macOS, install [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) first. This command installs Paper Cart from the repository's default branch, which may include unreleased changes.
 
 ```bash
 uv tool install git+https://github.com/sunwookwak-polisci/Paper-Cart
 paper-cart
 ```
 
-If the `paper-cart` command isn't found, run `uv tool update-shell` and open a new terminal. Update with `uv tool upgrade paper-cart`. This also moves you to the newest code on the main branch. The update notice is for Homebrew installs only, so a uv install doesn't show it. On Linux the library is kept in `~/.local/share/paper-cart`, or in `$XDG_DATA_HOME/paper-cart` when that is set.
+If your shell can't find `paper-cart`, run `uv tool update-shell` and open a new terminal. To [upgrade the tool](https://docs.astral.sh/uv/concepts/tools/#upgrading-tools), run `uv tool upgrade paper-cart`. Only Homebrew installs show update notices.
+
+On Linux, the default library folder is `~/.local/share/paper-cart`, or `$XDG_DATA_HOME/paper-cart` if `XDG_DATA_HOME` is set.
 
 ### Run from a checkout
+
+Paper Cart requires Python 3.11 or later. Quit any running instance before starting the checkout so you open the code and library you intend to test.
 
 ```bash
 git clone https://github.com/sunwookwak-polisci/Paper-Cart.git
 cd Paper-Cart
 uv sync
-uv run paper-cart
+uv run paper-cart --data-dir data
 ```
 
-`uv run python -m paper_cart` works too. Add `--no-browser` to start the server without opening a browser.
+This creates a separate library in the checkout's `data/` folder on first use. You can also run `uv run python -m paper_cart --data-dir data`. Add `--no-browser` to start without opening a browser.
 
-Run the tests with:
-
-```bash
-uv run pytest
-```
+Run the test suite with `uv run pytest`.
 
 ### Choosing the library folder
 
-`paper-cart --data-dir /path/to/folder` and the `PAPER_CART_DATA` environment variable override the folder saved in Settings. The folder you start Paper Cart from doesn't matter. To keep using a library in a checkout's `data/` folder, start it with `uv run paper-cart --data-dir data`.
+Paper Cart uses the first available option in this order.
+
+1. The `--data-dir` command-line argument
+2. The `PAPER_CART_DATA` environment variable
+3. The folder saved in **Settings**
+4. The default folder for your operating system
 
 ### Keeping your data out of commits
 
-In a checkout, `data/` and any `.sqlite` file are gitignored, so a library or `config.toml` kept there, including a contact email, stays out of commits. Keep journal lists, reading status, and email addresses out of source, tests, and docs.
+Git ignores `data/`, `*.sqlite`, and SQLite sidecar files. Keep your local `config.toml` inside `data/` when using the checkout example. A `config.toml` at the repository root is outside that ignore rule. Keep personal journal lists, reading history, and contact details out of commits.
 
 ### Releases
 
-The Homebrew formula and release steps are described in [`packaging/homebrew/`](packaging/homebrew/README.md).
+See the [Homebrew packaging guide](packaging/homebrew/README.md) for the formula and release steps.
 
 ## Credits
 
 Paper Cart was inspired by [Paper Picnic](https://paper-picnic.com/about).
 
-The color themes use the published palettes of:
+The color themes draw on these palettes.
 
 - [Dracula and Alucard](https://draculatheme.com/spec) (the free, open-source Dracula palette)
 - [Tokyo Night](https://github.com/enkia/tokyo-night-vscode-theme)
@@ -271,4 +284,4 @@ The color themes use the published palettes of:
 
 ## License
 
-Paper Cart is released under the [MIT License](LICENSE). The bundled IBM Plex Sans, IBM Plex Serif, Source Sans 3, and Source Serif 4 fonts keep their own SIL Open Font License, included in [`paper_cart/static/fonts/`](paper_cart/static/fonts/).
+Paper Cart is released under the [MIT License](LICENSE). The bundled IBM Plex Sans, IBM Plex Serif, Source Sans 3, and Source Serif 4 fonts are distributed under the SIL Open Font License. See the [font license files](paper_cart/static/fonts/).
