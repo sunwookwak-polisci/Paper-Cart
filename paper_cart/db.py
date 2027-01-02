@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Iterator, Sequence
 
 STATUSES = ("new", "read_later", "reading", "done", "dismissed", "removed")
+ALL_PAPERS = "all"
+STARRED = "starred"
 
 MILESTONES = {"read_later": "sorted", "reading": "started", "done": "completed"}
 
@@ -57,7 +59,8 @@ CREATE TABLE IF NOT EXISTS papers (
     first_completed_at TEXT,
     first_started_at TEXT,
     first_sorted_at TEXT,
-    citation_data TEXT
+    citation_data TEXT,
+    starred INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS papers_status ON papers(status);
@@ -97,6 +100,7 @@ class Paper:
     status: str
     # JSON from crossref.citation_fields, or None until Crossref has been asked.
     citation_data: str | None = None
+    starred: bool = False
 
 
 def utcnow() -> str:
@@ -153,6 +157,11 @@ def init_db(db_path: Path) -> None:
         paper_columns = {row[1] for row in connection.execute("PRAGMA table_info(papers)")}
         if "citation_data" not in paper_columns:
             connection.execute("ALTER TABLE papers ADD COLUMN citation_data TEXT")
+        if "starred" not in paper_columns:
+            connection.execute("ALTER TABLE papers ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS papers_starred ON papers(status) WHERE starred = 1"
+        )
         for status, event in MILESTONES.items():
             column = f"first_{event}_at"
             if column not in paper_columns:
@@ -409,6 +418,21 @@ class StatusChange:
     first_for_status: bool = False
 
 
+def _starred_count(connection: sqlite3.Connection) -> int:
+    return connection.execute(
+        "SELECT COUNT(*) FROM papers WHERE starred = 1 AND status != 'removed'"
+    ).fetchone()[0]
+
+
+def set_starred(db_path: Path, doi: str, starred: bool) -> int | None:
+    """Return the new Starred count, or None if the paper doesn't exist."""
+    with connect(db_path) as connection:
+        changed = connection.execute(
+            "UPDATE papers SET starred = ? WHERE doi = ?", (starred, doi)
+        )
+        return _starred_count(connection) if changed.rowcount else None
+
+
 def set_status(db_path: Path, doi: str, status: str) -> bool:
     found, _ = move_papers(db_path, [doi], status)
     return found > 0
@@ -443,7 +467,7 @@ def move_papers_from(
     it has moved to since. Returns how many papers were found, what changed,
     and how many were left alone because they are no longer in `source`.
     """
-    if source not in STATUSES and source != ALL_PAPERS:
+    if source not in STATUSES and source not in (ALL_PAPERS, STARRED):
         raise ValueError(source)
     return _move(db_path, dois, status, only_from=source)
 
@@ -462,13 +486,13 @@ def _move(
     with connect(db_path) as connection:
         connection.execute("BEGIN IMMEDIATE")
         rows = connection.execute(
-            f"SELECT doi, title, status, status_updated_at, {column or 'NULL'} AS first_at "
+            f"SELECT doi, title, status, status_updated_at, starred, {column or 'NULL'} AS first_at "
             f"FROM papers WHERE doi IN ({placeholders})",
             unique,
         ).fetchall()
         by_doi = {row["doi"]: row for row in rows}
-        if only_from == ALL_PAPERS:
-            # The All list shows every paper outside the trash.
+        if only_from in (ALL_PAPERS, STARRED):
+            # Neither mixed-status list includes the trash.
             allowed = set(STATUSES) - {"removed"}
         else:
             allowed = {only_from}
@@ -477,7 +501,11 @@ def _move(
             for doi in unique
             if doi in by_doi
             and only_from is not None
-            and by_doi[doi]["status"] not in allowed | {status}
+            and by_doi[doi]["status"] != status
+            and (
+                by_doi[doi]["status"] not in allowed
+                or (only_from == STARRED and not by_doi[doi]["starred"])
+            )
         ]
         movable = [
             by_doi[doi]
@@ -539,20 +567,20 @@ def replay_changes(
     return applied
 
 
-ALL_PAPERS = "all"
-
-
 def list_papers(
     db_path: Path, status: str, *, query: str = "", oldest_first: bool = False
 ) -> list[Paper]:
-    """List papers in one status, or every paper outside the trash for "all".
+    """List papers in one status, All, or Starred. Both mixed lists exclude the trash.
     Newest first unless oldest_first; papers without a date always come last."""
     statement = """
-        SELECT doi, journal_title, title, authors, abstract, published_date, url, status, citation_data
+        SELECT doi, journal_title, title, authors, abstract, published_date, url, status,
+               citation_data, starred
         FROM papers
     """
-    if status == ALL_PAPERS:
+    if status in (ALL_PAPERS, STARRED):
         statement += " WHERE status != 'removed'"
+        if status == STARRED:
+            statement += " AND starred = 1"
         parameters: list[object] = []
     else:
         statement += " WHERE status = ?"
@@ -575,7 +603,10 @@ def list_papers(
                  first_seen_at {direction}, title COLLATE NOCASE
     """
     with connect(db_path) as connection:
-        return [Paper(**row) for row in connection.execute(statement, parameters)]
+        return [
+            Paper(*row[:-1], starred=bool(row["starred"]))
+            for row in connection.execute(statement, parameters)
+        ]
 
 
 def dois_missing_citations(db_path: Path, limit: int) -> list[str]:
@@ -605,15 +636,17 @@ def save_citations(db_path: Path, asked: Sequence[str], found: dict[str, dict]) 
             )
 
 
-def status_counts(db_path: Path) -> dict[str, int]:
+def list_counts(db_path: Path) -> dict[str, int]:
     counts = {status: 0 for status in STATUSES}
     with connect(db_path) as connection:
         rows = connection.execute(
             "SELECT status, COUNT(*) AS n FROM papers GROUP BY status"
         ).fetchall()
+        counts[STARRED] = _starred_count(connection)
     for row in rows:
-        if row["status"] in counts:
+        if row["status"] in STATUSES:
             counts[row["status"]] = int(row["n"])
+    counts[ALL_PAPERS] = sum(counts[status] for status in STATUSES if status != "removed")
     return counts
 
 

@@ -10,7 +10,7 @@
 
   list.addEventListener("submit", (event) => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || !form.classList.contains("status-form")) return;
+    if (!(form instanceof HTMLFormElement) || !form.matches(".status-form, .star-form")) return;
     if (form.dataset.native === "1") {
       delete form.dataset.native;
       return;
@@ -19,16 +19,21 @@
     if (form.dataset.pending === "1") return;
     form.dataset.pending = "1";
     const submitter = event.submitter;
-    submitStatus(form, submitter).finally(() => {
+    submitAction(form, submitter).finally(() => {
       delete form.dataset.pending;
     });
   });
 
-  async function submitStatus(form, submitter) {
+  async function submitAction(form, submitter) {
     const body = new FormData(form);
+    const starring = form.classList.contains("star-form");
+    if (starring) body.set("inline", "1");
     if (submitter instanceof HTMLButtonElement && submitter.name) {
       body.set(submitter.name, submitter.value);
     }
+    const article = form.closest("article");
+    const star = article.querySelector(".star-button");
+    const previousStar = star.value;
     const scrollY = window.scrollY;
     let response;
     try {
@@ -41,6 +46,23 @@
       submitNatively(form, submitter);
       return;
     }
+    if (starring) {
+      if (response.redirected) {
+        window.location.assign(response.url);
+        return;
+      }
+      const { count } = await response.json();
+      document.querySelector('[data-count="starred"]').textContent = count;
+      const starred = body.get("starred") === "1";
+      if (!starred && view === "starred") {
+        removeArticle(article);
+      } else {
+        submitter.setAttribute("aria-pressed", String(starred));
+        submitter.title = starred ? "Unstar" : "Star";
+        submitter.value = starred ? "0" : "1";
+      }
+      return;
+    }
     if (!landedOnList(response, body)) {
       // Nothing moved here: the library was unavailable, or the paper had
       // already left this list. Show the page the server sent instead.
@@ -50,17 +72,17 @@
     const nextStatus = String(body.get("status") || "");
     const fresh = await replaceCounts(response);
     if (nextStatus === view) return;
-    const article = form.closest("article");
-    if (article && view === "all" && nextStatus !== "removed") {
-      refreshArticle(article, fresh);
-    } else if (article) {
+    if (!article.isConnected) return;
+    if ((view === "all" || view === "starred") && nextStatus !== "removed") {
+      refreshArticle(article, fresh, previousStar);
+    } else {
       removeArticle(article);
     }
     restoreScroll(scrollY);
   }
 
-  // On All the paper stays; swap in its new status label and buttons.
-  function refreshArticle(article, fresh) {
+  // On All and Starred the paper stays; swap in its new status label and buttons.
+  function refreshArticle(article, fresh, previousStar) {
     const doi = article.getAttribute("data-doi");
     const updated = Array.from(fresh.querySelectorAll("[data-paper-list] article")).find(
       (node) => node.getAttribute("data-doi") === doi
@@ -70,6 +92,11 @@
       return;
     }
     const replacement = document.importNode(updated, true);
+    // A star click can still be saving when the status response arrives.
+    const star = article.querySelector(".star-button");
+    if (star.form.dataset.pending || star.value !== previousStar) {
+      replacement.querySelector(".star-form").replaceWith(star.form);
+    }
     const pick = article.querySelector("[data-bulk-pick]");
     const freshPick = replacement.querySelector("[data-bulk-pick]");
     if (pick instanceof HTMLInputElement && freshPick instanceof HTMLInputElement) {

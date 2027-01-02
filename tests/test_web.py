@@ -1936,6 +1936,47 @@ def test_undo_and_redo_paper_moves_from_the_header(tmp_path):
     assert statuses()["removed"] == ["10.1000/undo0"]
 
 
+def test_starred_tab_is_independent_of_status_and_undo(tmp_path):
+    from fastapi.testclient import TestClient
+
+    app = create_app(tmp_path, fetch=_fetch)
+    path = app.state.db_path
+    journal = subscribe_journal(path, title="Example", issns=("1234-5678",), publisher="")
+    upsert_papers(path, journal, "Example", _fetch(("1234-5678",), None))
+    client = TestClient(app, base_url="http://127.0.0.1")
+    page = client.get("/").text
+    assert page.index('href="/reading"') < page.index('href="/starred"') < page.index('href="/done"')
+    head = page.split('class="card-head"', 1)[1].split("</div>", 1)[0]
+    assert 'action="/papers/star"' in head
+    assert 'aria-label="Star A real paper" aria-pressed="false"' in head
+    assert 'name="status" value="starred"' not in page
+
+    doi = "10.1000/example"
+    target = "/starred?q=real"
+    star = {"doi": doi, "starred": "1", "next": target}
+    client.post("/papers/status", data={"doi": doi, "status": "reading"})
+    response = client.post("/papers/star", data=star, follow_redirects=False)
+    assert response.headers["location"] == target
+    assert client.post("/papers/star", data={**star, "inline": "1"}).json() == {"count": 1}
+    assert "No papers matched." in client.get("/starred?q=absent").text
+    client.post("/view", data={"group": "1"})
+    page = client.get(target)
+    assert 'class="journal-group"' in page.text
+    assert 'data-status-tag="reading">In Progress' in page.text
+    assert 'name="from" value="starred"' in page.text
+    assert 'name="from" value="reading"' in page.text
+    assert 'aria-label="Star A real paper" aria-pressed="true"' in page.text
+    assert page.context["counts"]["all"] == page.context["counts"]["starred"] == 1
+    undone = client.post("/undo", data={"next": target})
+    assert 'data-status-tag="new"' in undone.text
+    assert 'data-status-tag="reading"' in client.post("/redo", data={"next": target}).text
+    assert client.post("/papers/star", data={**star, "starred": "0", "inline": "1"}).json() == {"count": 0}
+    assert "No starred papers yet" in client.get("/starred").text
+    assert list_papers(path, "reading")[0].starred is False
+    assert client.post("/papers/star", data={**star, "doi": "missing"}).status_code == 404
+    assert client.post("/papers/star", data={**star, "starred": "maybe"}).status_code == 422
+
+
 def test_all_tab_lists_every_paper_outside_the_trash(tmp_path):
     from fastapi.testclient import TestClient
 
